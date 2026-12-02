@@ -36,6 +36,8 @@ class MockTransport {
     /** @type {Map<string, any>} */
     this.destinations = new Map();
     this.peer = null;
+    /** @type {{ hwMtu: number|null }|null} Interface inbound packets arrive on. */
+    this.receivingInterface = null;
     if (hwMtu != null) this.nextHopHwMtu = () => hwMtu;
   }
   /** @param {Uint8Array} hash @param {any} link */
@@ -52,6 +54,13 @@ class MockTransport {
   }
   /** @param {any} packet */
   async sendPacket(packet) {
+    // Snapshot the outbound LINKREQUEST payload before handing the packet to
+    // the peer: the mock passes the same object across the "wire", so the
+    // responder-side MTU clamp would otherwise be indistinguishable from what
+    // the initiator actually transmitted. `sentPayload` is the wire truth.
+    if (packet.packetType === PacketType.LINKREQUEST) {
+      packet.sentPayload = Uint8Array.from(packet.payload);
+    }
     this.receivedPackets.push(packet);
     if (this.peer) await this.peer._route(packet);
     return true;
@@ -67,6 +76,9 @@ class MockTransport {
     } else if (this.destinations.has(dh)) {
       const dest = this.destinations.get(dh);
       if (packet.packetType === PacketType.LINKREQUEST) {
+        // Mirror TransportCore._routeIncomingPacket: the responder-side MTU
+        // clamp runs before the destination adopts the request.
+        Link.clampLrMtu(packet, this.receivingInterface ?? null);
         const link = await Link.accept(dest, this, packet);
         this.addLink(link.linkId, link);
       }
@@ -75,13 +87,14 @@ class MockTransport {
 }
 
 /**
- * Decodes the 3-byte MTU/mode signalling trailer from a LINKREQUEST-shaped
- * payload (initiator keys at [0:64], signalling at [64:67]).
+ * Decodes the 3-byte MTU/mode signalling trailer from the bytes a LINKREQUEST
+ * *sent* with (initiator keys at [0:64], signalling at [64:67]) — falls back
+ * to the current payload when no send-time snapshot exists.
  * @param {any} packet
  * @returns {{ mtu: number, mode: number }}
  */
 function signallingFromLr(packet) {
-  const s = packet.payload;
+  const s = packet.sentPayload ?? packet.payload;
   return {
     mtu: (((s[64] << 16) + (s[65] << 8) + s[66]) & 0x1fffff) >>> 0,
     mode: (s[64] & 0xe0) >> 5,
@@ -93,14 +106,25 @@ function signallingFromLr(packet) {
  * @param {Object} [options]
  * @param {number|null} [options.hwMtu] - Value the initiator transport's
  *   nextHopHwMtu reports (null = method absent).
- * @returns {Promise<{ initiator: any, responder: any, lrPacket: any }>}
+ * @param {number|null} [options.responderHwMtu] - Hardware MTU of the
+ *   interface the LINKREQUEST arrives on at the responder; the mock router
+ *   applies the same clamp `TransportCore._routeIncomingPacket` applies
+ *   (Python Transport.inbound) before handing the request to the destination.
+ *   Defaults to the initiator's `hwMtu` (a symmetric pair), or null when the
+ *   initiator has no MTU either.
+ * @returns {Promise<{ initiator: any, responder: any, lrPacket: any, lrPacketAtResponder: any }>}
  */
-async function makePair({ hwMtu } = {}) {
+async function makePair({ hwMtu, responderHwMtu } = {}) {
   const responderIdentity = await Identity.generate();
   const transportI = new MockTransport({ hwMtu });
   const transportR = new MockTransport();
   transportI.peer = transportR;
   transportR.peer = transportI;
+  if (responderHwMtu !== undefined) {
+    transportR.receivingInterface = { hwMtu: responderHwMtu };
+  } else {
+    transportR.receivingInterface = { hwMtu: hwMtu ?? null };
+  }
 
   const responderDest = await Destination.create(
     "mtu-peer",
@@ -128,6 +152,9 @@ async function makePair({ hwMtu } = {}) {
     initiator,
     responder,
     lrPacket: transportI.receivedPackets.find(
+      (p) => p.packetType === PacketType.LINKREQUEST,
+    ),
+    lrPacketAtResponder: transportR.receivedPackets.find(
       (p) => p.packetType === PacketType.LINKREQUEST,
     ),
   };
@@ -197,4 +224,58 @@ test("TransportCore.nextHopHwMtu reads the route egress interface", () => {
     randomBlob: new Uint8Array([11, 12, 13, 14, 15, 16, 17, 18, 19, 20]),
   });
   assert.strictEqual(transport.nextHopHwMtu(dest), 16384);
+});
+
+test("the responder clamps the signalled MTU to its receiving interface", async () => {
+  // Initiator proposes 16384, but the LR arrives on a responder interface
+  // that only carries 1024 (Python Transport.inbound clamps packet.data
+  // before the destination adopts the request).
+  const { initiator, responder, lrPacket } = await makePair({
+    hwMtu: 16384,
+    responderHwMtu: 1024,
+  });
+
+  // The wire proposal is untouched; the received packet was rewritten in
+  // place to the clamped MTU, mode preserved.
+  assert.strictEqual(signallingFromLr(lrPacket).mtu, 16384);
+  const received = signallingFromLr({ payload: lrPacket.payload });
+  assert.strictEqual(received.mtu, 1024);
+  assert.strictEqual(received.mode, Link.MODE_AES256_CBC);
+
+  // Both ends settle on the clamped value: the responder adopted it, and
+  // the initiator confirmed it from the LRPROOF echo.
+  assert.strictEqual(responder.mtu, 1024);
+  assert.strictEqual(initiator.mtu, 1024);
+  assert.strictEqual(initiator.status, LinkStatus.ACTIVE);
+});
+
+test("a receiving interface without a hardware MTU strips the signalling", async () => {
+  // Python: receiving_interface.HW_MTU == None → the trailer is dropped and
+  // the link falls back to the protocol MTU on both ends.
+  const { initiator, responder, lrPacket } = await makePair({
+    hwMtu: 16384,
+    responderHwMtu: null,
+  });
+  assert.strictEqual(lrPacket.payload.length, Link.EC_PUBLIC_KEY_SIZE);
+  assert.strictEqual(responder.mtu, 500);
+  assert.strictEqual(initiator.mtu, 500);
+  assert.strictEqual(initiator.status, LinkStatus.ACTIVE);
+});
+
+test("clampLrMtu leaves requests alone when the interface can carry them", () => {
+  const payload = new Uint8Array(
+    Link.EC_PUBLIC_KEY_SIZE + Link.SIGNALLING_SIZE,
+  );
+  payload.set(new Uint8Array(64).fill(7));
+  payload.set(Link.signallingBytes(16384, Link.MODE_AES256_CBC), 64);
+  const packet = { payload };
+
+  // Interface MTU ≥ signalled MTU → untouched.
+  Link.clampLrMtu(/** @type {any} */ (packet), { hwMtu: 16384 });
+  assert.strictEqual(packet.payload, payload);
+
+  // No signalling trailer → untouched.
+  const bare = { payload: new Uint8Array(Link.EC_PUBLIC_KEY_SIZE) };
+  Link.clampLrMtu(/** @type {any} */ (bare), { hwMtu: 1 });
+  assert.strictEqual(bare.payload.length, Link.EC_PUBLIC_KEY_SIZE);
 });

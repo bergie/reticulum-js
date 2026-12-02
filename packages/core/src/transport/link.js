@@ -873,16 +873,13 @@ export class Link extends EventTarget {
       initiatorX25519Pub,
     );
 
-    let mtu = Link.DEFAULT_MTU;
-    let mode = Link.MODE_AES256_CBC;
-    if (data.length === Link.EC_PUBLIC_KEY_SIZE + Link.SIGNALLING_SIZE) {
-      const signalling = data.subarray(Link.EC_PUBLIC_KEY_SIZE);
-      mode = (signalling[0] & 0xe0) >> 5;
-      mtu =
-        (((signalling[0] << 16) + (signalling[1] << 8) + signalling[2]) &
-          0x1fffff) >>>
-        0;
-    }
+    // §6.1 MTU/mode signalling (Python validate_request reads the same
+    // statics): the transport's inbound clamp (TransportCore routing the
+    // LINKREQUEST to a local destination) has already rewritten or stripped
+    // the trailer to what the receiving interface can carry, so what is read
+    // here is the effective link MTU.
+    const mtu = Link.mtuFromLrPacket(requestPacket) ?? Link.DEFAULT_MTU;
+    const mode = Link.modeFromLrPacket(requestPacket);
 
     // Stamp enforcement deliberately sits outside the fail-closed try/catch
     // below: an enforced-cost rejection is a first-class error the caller
@@ -971,6 +968,99 @@ export class Link extends EventTarget {
     const view = new DataView(buffer);
     view.setUint32(0, signallingValue, false); // big-endian
     return new Uint8Array(buffer).subarray(1); // drop top byte -> 3 bytes
+  }
+
+  /**
+   * Reads the signalled MTU from a LINKREQUEST payload (Python
+   * `Link.mtu_from_lr_packet`): `null` when the payload carries no MTU/mode
+   * signalling trailer.
+   * @param {Packet} packet - The LINKREQUEST packet (payload populated).
+   * @returns {number|null}
+   */
+  static mtuFromLrPacket(packet) {
+    const data = packet.payload;
+    if (data?.length === Link.EC_PUBLIC_KEY_SIZE + Link.SIGNALLING_SIZE) {
+      return (
+        (((data[Link.EC_PUBLIC_KEY_SIZE] << 16) +
+          (data[Link.EC_PUBLIC_KEY_SIZE + 1] << 8) +
+          data[Link.EC_PUBLIC_KEY_SIZE + 2]) &
+          0x1fffff) >>>
+        0
+      );
+    }
+    return null;
+  }
+
+  /**
+   * Reads the link mode from a LINKREQUEST payload (Python
+   * `Link.mode_from_lr_packet`): the default AES-256-CBC mode when the
+   * payload carries no signalling trailer.
+   * @param {Packet} packet - The LINKREQUEST packet (payload populated).
+   * @returns {number}
+   */
+  static modeFromLrPacket(packet) {
+    const data = packet.payload;
+    if (data && data.length > Link.EC_PUBLIC_KEY_SIZE) {
+      return (data[Link.EC_PUBLIC_KEY_SIZE] & 0xe0) >> 5;
+    }
+    return Link.MODE_AES256_CBC;
+  }
+
+  /**
+   * Responder-side link MTU clamp, matching the Python `Transport.inbound`
+   * branch for link requests to local destinations: before the destination
+   * (and the Link it accepts) adopts the LINKREQUEST's signalled MTU, it is
+   * clamped to what the receiving interface can actually carry — the
+   * interface's `hwMtu` when it reports one, and the trailer is stripped
+   * entirely when it reports no hardware MTU at all. (Python transport nodes
+   * additionally clamp on onward relay hops; the JS node is leaf-only, so
+   * this responder clamp is the single application point.)
+   *
+   * Mutates `packet.payload` in place — a same-size trailer rewrite when
+   * clamping, a trailer strip when the interface has no MTU — matching the
+   * reference's `packet.data` rewrite. The link_id is unaffected: it is
+   * derived from the header flags plus the 64 key bytes, with any trailer
+   * stripped by length either way.
+   * @param {Packet} requestPacket - The inbound LINKREQUEST.
+   * @param {import("../interfaces/base.js").Interface|null} receivingInterface -
+   *   Interface the request arrived on (`null` = no MTU support).
+   * @returns {void}
+   */
+  static clampLrMtu(requestPacket, receivingInterface) {
+    const pathMtu = Link.mtuFromLrPacket(requestPacket);
+    if (pathMtu == null) return;
+
+    const hwMtu = receivingInterface?.hwMtu;
+    if (typeof hwMtu !== "number" || hwMtu <= 0) {
+      // Python: `receiving_interface.HW_MTU == None` → drop the signalling
+      // so the responder falls back to the protocol MTU. Like the reference's
+      // relay branch (`new_raw = new_raw[:-LINK_MTU_SIZE]`), the trailer is
+      // removed from the raw wire bytes as well, so the link_id derivation
+      // (flags + 64 key bytes, trailer stripped by length) stays identical to
+      // the initiator's.
+      requestPacket.payload = requestPacket.payload.subarray(
+        0,
+        Link.EC_PUBLIC_KEY_SIZE,
+      );
+      if (requestPacket.raw instanceof Uint8Array) {
+        requestPacket.raw = requestPacket.raw.subarray(
+          0,
+          requestPacket.raw.length - Link.SIGNALLING_SIZE,
+        );
+      }
+    } else if (hwMtu < pathMtu) {
+      // Python: `nh_mtu < path_mtu` → rewrite the trailer with the clamped
+      // MTU, preserving the signalled mode.
+      const clamped = Link.signallingBytes(
+        hwMtu,
+        Link.modeFromLrPacket(requestPacket),
+      );
+      const body = requestPacket.payload.subarray(0, Link.EC_PUBLIC_KEY_SIZE);
+      const rewritten = new Uint8Array(body.length + clamped.length);
+      rewritten.set(body);
+      rewritten.set(clamped, body.length);
+      requestPacket.payload = rewritten;
+    }
   }
 
   // -----------------------------------------------------------------------

@@ -40,6 +40,7 @@ import {
 } from "../utils/stamps.js";
 import { aspectNameHash } from "./discovery.js";
 import { IdentityCache } from "./identity-cache.js";
+import { Link } from "./link.js";
 import { PathState, RoutingTable } from "./router.js";
 
 /**
@@ -620,6 +621,12 @@ export class TransportCore extends EventTarget {
     if (this.localDestinations.has(destHex)) {
       log("Transport", `Packet to local destination ${destHex}`);
       const destination = this.localDestinations.get(destHex);
+      // Python Transport.inbound (local-destination LINKREQUEST handling):
+      // clamp the signalled MTU to what the receiving interface can carry
+      // before the destination — and the Link it accepts — adopts it.
+      if (packet.packetType === PacketType.LINKREQUEST) {
+        Link.clampLrMtu(packet, receivingInterface);
+      }
       await destination.receive(packet, receivingInterface);
       return; // STOP! Success.
     }
