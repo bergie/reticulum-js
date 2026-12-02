@@ -19,6 +19,16 @@ import { Interface } from "@reticulum/core/src/interfaces/base.js";
 import { LogLevel, log } from "@reticulum/core/src/utils/log.js";
 
 /**
+ * The AutoInterface hardware MTU (Python `AutoInterface.HW_MTU`): the largest
+ * datagram the link-layer can carry in one piece. AutoInterface declares
+ * `FIXED_MTU = True` in the Python reference, so this value is always exposed
+ * for link MTU discovery — links egressing through an AutoInterface peer
+ * propose 1196 bytes instead of the protocol MTU (500).
+ * @type {number}
+ */
+export const AUTO_INTERFACE_HW_MTU = 1196;
+
+/**
  * @typedef {Object} AutoInterfacePeerOptions
  * @property {import("./auto.js").AutoInterface} parent - The owning
  *   AutoInterface; owns the shared data sockets and the dedup deque.
@@ -70,6 +80,13 @@ export class AutoInterfacePeer extends Interface {
      * @type {number}
      */
     this.bitrate = 10000000;
+    /**
+     * Hardware MTU, inherited from the parent {@link AutoInterface} (Python
+     * `AutoInterfacePeer`: `self.HW_MTU = self.owner.HW_MTU` under
+     * `FIXED_MTU = True`). Feeds link MTU discovery.
+     * @type {number}
+     */
+    this.hwMtu = options.parent?.hwMtu ?? AUTO_INTERFACE_HW_MTU;
     /** @type {any} */
     this._readable = null;
     /** @type {any} */

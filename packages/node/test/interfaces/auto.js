@@ -140,6 +140,8 @@ test("adoption: a normal interface is adoptable by default", () => {
 test("addPeer spawns a peer and dispatches a 'connection' event", () => {
   const iface = new AutoInterface();
   iface.online = true;
+  // Fixed hardware MTU (Python AutoInterface: HW_MTU 1196, FIXED_MTU = True).
+  assert.strictEqual(iface.hwMtu, 1196);
   /** @type {any} */
   let seen = null;
   iface.addEventListener("connection", (/** @type {any} */ e) => {
@@ -151,6 +153,9 @@ test("addPeer spawns a peer and dispatches a 'connection' event", () => {
   assert.strictEqual(seen.ifname, "en0");
   assert.strictEqual(iface.peerCount, 1);
   assert.ok(iface.spawnedInterfaces["fe80::abcd"], "peer was spawned");
+  // The spawned peer inherits the parent's hardware MTU for link MTU
+  // discovery (Python: spawned_interface.HW_MTU = self.HW_MTU).
+  assert.strictEqual(iface.spawnedInterfaces["fe80::abcd"].hwMtu, 1196);
 });
 
 test("addPeer on a known peer refreshes it without a new event", () => {

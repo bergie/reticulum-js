@@ -73,6 +73,8 @@ test("HTTP server spawns a peer per client and transfers packets both ways", asy
   const peer = peers[0];
   assert.ok(peer instanceof HttpPostPeerInterface);
   assert.equal(server.clients, 1);
+  // The spawned peer inherits the server's hardware MTU.
+  assert.strictEqual(peer.hwMtu, server.hwMtu);
 
   // --- client → server ---
   const writer = client.writable.getWriter();
@@ -189,6 +191,14 @@ test("HTTP server configuration schema and naming", () => {
   assert.match(s.name, /http-server-0\.0\.0\.0:8080/);
   assert.ok(!s.isOpen);
   assert.throws(() => s.readable, /not implemented/);
+  // The enforced per-packet ceiling is the hardware MTU reported for link
+  // MTU discovery; at the default 500 it equals the protocol MTU (no-op).
+  assert.strictEqual(s.hwMtu, 500);
+  const tuned = new HttpPostServerInterface({
+    listenPort: 8081,
+    maxPacketBytes: 1500,
+  });
+  assert.strictEqual(tuned.hwMtu, 1500);
 });
 
 /** Registers a peer via the server's /register endpoint and returns credentials. */

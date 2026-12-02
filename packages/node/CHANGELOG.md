@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+### Fixed
+- AutoInterface and its spawned peer interfaces now report their hardware MTU for link MTU discovery: the parent carries the Python reference's fixed `AutoInterface.HW_MTU` (1196, `FIXED_MTU = True`) and each `AutoInterfacePeer` inherits it, so a JS node initiates links over the local mesh proposing 1196 bytes instead of always falling back to the protocol MTU (500). The HTTP POST server likewise reports its enforced `maxPacketBytes` ceiling as the interface `hwMtu` (a no-op at the default 500, an upgrade when configured higher) and spawned peers inherit it, with the HTTP exchange client adopting the server-advertised `max_packet_bytes`. Together with the TCP, Local and Backbone interfaces (0.10.0) this covers every packages/node transport that reports a hardware MTU — matching the Python reference, where `UDPInterface` deliberately signals none.
 
 ## [0.10.2] - 2026-11-24
 

@@ -48,7 +48,7 @@ import {
   listAddresses,
   listInterfaces,
 } from "../utils/netinfo.js";
-import { AutoInterfacePeer } from "./auto_peer.js";
+import { AUTO_INTERFACE_HW_MTU, AutoInterfacePeer } from "./auto_peer.js";
 
 /**
  * SHA-256 length in bytes: the discovery token is the full hash, and the
@@ -311,6 +311,10 @@ export class AutoInterface extends Interface {
       : [];
 
     this.bitrate = options.configuredBitrate ?? 10 * 1000 * 1000;
+    // Fixed hardware MTU (Python `AutoInterface`: `HW_MTU = 1196` with
+    // `FIXED_MTU = True`), so it is always reported for link MTU discovery;
+    // spawned peers inherit it.
+    this.hwMtu = AUTO_INTERFACE_HW_MTU;
     this.ifacSize = options.ifacSize ?? 0;
     /** @type {string|null} */
     this.ifacNetname = options.networkName || null;
@@ -1137,6 +1141,10 @@ export class AutoInterface extends Interface {
     // Inherit the parent's nominal bitrate, matching the Python reference's
     // spawned interfaces.
     peer.bitrate = this.bitrate;
+    // Inherit the parent's hardware MTU (Python `spawned_interface.HW_MTU =
+    // self.HW_MTU`); the peer constructor already takes it from `options.parent`,
+    // re-asserted here so a later parent change is picked up at spawn time.
+    peer.hwMtu = this.hwMtu;
     // Inherit the parent's gravity (Python reference 1.5.5, 1d9ebe8c) so a
     // configured gravity applies to path tie-breaks learned via spawned
     // peers too.

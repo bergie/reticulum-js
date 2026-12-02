@@ -3,7 +3,8 @@
  * @description Reticulum interface transport over a WebRTC `RTCDataChannel`.
  *
  * WebRTC gives two peers a direct, NAT-traversing, DTLS-encrypted data channel
- * with ~16 KiB message sizes — far above Reticulum's 500-byte MTU. This
+ * with ≥64 KiB message sizes (`RTCDataChannel.maxMessageSize` ≥ 65536 on all
+ * modern browsers and werift) — far above Reticulum's 500-byte MTU. This
  * interface is the "transport upgrade" half of work doc #19: once a signaling
  * orchestrator (a future `src/webrtc/signaling.js`) has exchanged SDP over a
  * Reticulum Link+Resource and opened an `RTCDataChannel`, that channel is
@@ -39,6 +40,18 @@ const HEADER_MINSIZE = 19;
  * "closed"`. Only `"open"` can carry packets.
  */
 const STATE_OPEN = "open";
+
+/**
+ * The WebRTC hardware MTU: the largest RNS packet one `RTCDataChannel`
+ * message can carry. Each binary message carries exactly one unchunked RNS
+ * packet, so this is a real per-message ceiling. 65536 is the WebRTC spec's
+ * minimum `maxMessageSize` every modern endpoint (browser or werift, the
+ * `@reticulum/webrtc-node` backend) guarantees, so it is a safe cross-impl
+ * floor that is still far above the protocol MTU (500) — reported as a fixed
+ * MTU (no Python reference equivalent; JS-specific transport).
+ * @type {number}
+ */
+export const WEBRTC_HW_MTU = 65536;
 
 /**
  * @typedef {Object} WebRTCInterfaceOptions
@@ -134,6 +147,13 @@ export class WebRTCInterface extends Interface {
      * @type {number}
      */
     this.bitrate = options.bitrate ?? 50000000;
+    /**
+     * Fixed hardware MTU ({@linkcode WEBRTC_HW_MTU}): one unchunked
+     * `RTCDataChannel` message per packet, so no autoconfiguration — feeds
+     * link MTU discovery directly.
+     * @type {number}
+     */
+    this.hwMtu = WEBRTC_HW_MTU;
     /** @type {any} */
     this._readable = null;
     /** @type {any} */

@@ -33,6 +33,7 @@ import { base64ToBytes, bytesToBase64 } from "../../src/utils/encoding.js";
  * @typedef {Object} MockServer
  * @property {Map<string, MockInterface>} interfaces
  * @property {number} interval the idle_exchange_interval_ms returned
+ * @property {number} maxPacketBytes the max_packet_bytes advertised
  * @property {() => Promise<void>} close
  */
 
@@ -44,12 +45,17 @@ import { base64ToBytes, bytesToBase64 } from "../../src/utils/encoding.js";
  * `interval` field is mutable so tests can exercise the adaptive poll update.
  * @param {number} port
  * @param {number} [initialInterval=1000]
+ * @param {number} [maxPacketBytes=500]
  * @returns {Promise<MockServer>}
  */
-function startExchangeServer(port, initialInterval = 1000) {
+function startExchangeServer(
+  port,
+  initialInterval = 1000,
+  maxPacketBytes = 500,
+) {
   /** @type {Map<string, MockInterface>} */
   const interfaces = new Map();
-  const state = { interval: initialInterval };
+  const state = { interval: initialInterval, maxPacketBytes };
 
   const server = http.createServer(async (req, res) => {
     let body = "";
@@ -77,7 +83,7 @@ function startExchangeServer(port, initialInterval = 1000) {
           interface_id: interfaceId,
           session_token: sessionToken,
           max_batch_packets: 64,
-          max_packet_bytes: 500,
+          max_packet_bytes: state.maxPacketBytes,
           idle_exchange_interval_ms: state.interval,
         }),
       );
@@ -180,6 +186,23 @@ test("HTTP client registers and fires the connected event", async () => {
   assert.ok(client.isRegistered);
   assert.ok(connectedFired, "connected event should fire");
   assert.ok(mock.interfaces.size === 1, "one interface registered server-side");
+  // Link MTU discovery: the client adopts the server-advertised per-packet
+  // ceiling (the mock advertises the 500 default) as its hardware MTU.
+  assert.equal(client.hwMtu, 500);
+
+  await client.disconnect();
+  await mock.close();
+});
+
+test("HTTP client adopts an advertised max_packet_bytes as its hardware MTU", async () => {
+  const port = 14016;
+  const mock = await startExchangeServer(port, 1000, 1500);
+  const client = new HttpPostClientInterface({
+    baseUrl: `http://127.0.0.1:${port}`,
+    pollIntervalMs: 50,
+  });
+  await client.connect();
+  assert.equal(client.hwMtu, 1500);
 
   await client.disconnect();
   await mock.close();

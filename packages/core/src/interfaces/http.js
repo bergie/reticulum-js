@@ -25,6 +25,17 @@ import { LogLevel, log } from "../utils/log.js";
 import { Interface } from "./base.js";
 
 /**
+ * The conservative default per-packet byte ceiling shared by the HTTP POST
+ * client and server (`maxPacketBytes`/`max_packet_bytes`). Equal to the
+ * protocol MTU (500), so the default is a signalling no-op; operators raising
+ * the server's `maxPacketBytes` get the advertised value reported as the
+ * interface `hwMtu` for link MTU discovery. JS-specific transport (no Python
+ * reference equivalent).
+ * @type {number}
+ */
+export const HTTP_MAX_PACKET_BYTES = 500;
+
+/**
  * @typedef {Object} HttpPostClientInterfaceOptions
  * @property {string} baseUrl - Base URL of the HTTP exchange server, e.g.
  *   `https://node.example.com/reticulum`. A trailing slash is stripped.
@@ -135,6 +146,14 @@ export class HttpPostClientInterface extends Interface {
     this.ifacNetkey = options.passphrase || null;
     this._maxBatchPackets = options.maxBatchPackets ?? 64;
     this._pollIntervalMs = options.pollIntervalMs ?? 1000;
+    /**
+     * Hardware MTU for link MTU discovery: the server-advertised per-packet
+     * ceiling (`max_packet_bytes` from the register response), defaulted to
+     * 500 — the shared conservative default, which equals the protocol MTU so
+     * signalling it is a no-op. JS-specific transport (no Python reference).
+     * @type {number}
+     */
+    this.hwMtu = HTTP_MAX_PACKET_BYTES;
 
     /** @type {string | null} */
     this._interfaceId = null;
@@ -272,6 +291,9 @@ export class HttpPostClientInterface extends Interface {
     this._sessionToken = resp.session_token;
     if (typeof resp.max_batch_packets === "number") {
       this._maxBatchPackets = resp.max_batch_packets;
+    }
+    if (typeof resp.max_packet_bytes === "number") {
+      this.hwMtu = resp.max_packet_bytes;
     }
     if (typeof resp.idle_exchange_interval_ms === "number") {
       this._pollIntervalMs = resp.idle_exchange_interval_ms;

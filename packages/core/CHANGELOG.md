@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+### Changed
+- JS-specific transports without a Python reference counterpart now report a hardware MTU for link MTU discovery: the WebRTC interface carries the fixed `WEBRTC_HW_MTU` (65536 — the WebRTC spec's minimum `RTCDataChannel.maxMessageSize` guaranteed by all modern browsers and werift, far above the protocol MTU since each unchunked data-channel message carries one RNS packet), and the HTTP POST client adopts the server-advertised per-packet ceiling (`max_packet_bytes`) as its `hwMtu` at registration, defaulting to the shared 500-byte conservative value.
 
 ## [0.10.2] - 2026-11-24
 ### Added

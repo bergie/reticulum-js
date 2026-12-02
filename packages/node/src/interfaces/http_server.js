@@ -387,6 +387,12 @@ export class HttpPostServerInterface extends Interface {
     this.peerIdleTimeoutMs = options.peerIdleTimeoutMs ?? 60000;
     this.maxBatchPackets = options.maxBatchPackets ?? 64;
     this.maxPacketBytes = options.maxPacketBytes ?? 500;
+    // Hardware MTU for link MTU discovery: the per-packet ceiling the server
+    // actually enforces and advertises to clients (`max_packet_bytes`). At the
+    // default 500 it equals the protocol MTU (signalling a no-op); raising
+    // `maxPacketBytes` raises the MTU links through this interface propose.
+    // JS-specific transport (no Python reference equivalent).
+    this.hwMtu = this.maxPacketBytes;
     this.maxRequestBodyBytes = options.maxRequestBodyBytes ?? 2 * 1024 * 1024;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 30000;
     this.headersTimeoutMs = options.headersTimeoutMs ?? 30000;
@@ -607,6 +613,9 @@ export class HttpPostServerInterface extends Interface {
     // 1.5.5, 1d9ebe8c).
     peer.bitrate = this.bitrate;
     peer.gravity = this.gravity;
+    // Inherit the server's hardware MTU (the enforced `maxPacketBytes`)
+    // so links learned via this peer propose the same ceiling.
+    peer.hwMtu = this.hwMtu;
     // connect() is synchronous through stream setup, so writable is ready
     // before the `connection` event fires.
     await peer.connect();

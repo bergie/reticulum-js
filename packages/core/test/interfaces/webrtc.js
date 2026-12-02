@@ -124,6 +124,13 @@ test("WebRTCInterface declares the default ~50 Mbit/s bitrate", () => {
   );
 });
 
+test("WebRTCInterface reports the fixed 64 KiB hardware MTU", () => {
+  const iface = new WebRTCInterface({
+    channel: createChannelPair()[0],
+  });
+  assert.equal(iface.hwMtu, 65536);
+});
+
 test("connect() waits for the data channel to open", async () => {
   const [chanA] = createChannelPair();
   const iface = new WebRTCInterface({ channel: chanA });
