@@ -16,7 +16,7 @@ import {
   Packet,
   PacketType,
 } from "../../src/core/packet.js";
-import { PacketReceipt, ReceiptStatus } from "../../src/core/packet_receipt.js";
+import { ReceiptStatus } from "../../src/core/packet_receipt.js";
 import { Reticulum } from "../../src/core/reticulum.js";
 import { bytesEqual } from "../../src/utils/encoding.js";
 
@@ -205,12 +205,12 @@ test("end-to-end: an opportunistic DATA packet's PROOF resolves the sender recei
   await transport.sendPacket(dataPacket);
 
   // Capture the tracked receipt by reference (registered synchronously in
-  // sendPacket) and let the async proof round-trip complete.
+  // sendPacket) and await its settlement directly — no fixed-sleep race.
   const dataHash = await dataPacket.getHash();
   const receipt = transport.findReceipt(dataHash.slice(0, 16));
   assert.ok(receipt, "sendPacket should track a PacketReceipt");
 
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await receipt.whenSettled();
 
   assert.strictEqual(
     receipt.status,
@@ -257,6 +257,6 @@ test("end-to-end: explicit-form PROOFs also resolve the sender receipt", async (
   const receipt = transport.findReceipt(dataHash.slice(0, 16));
   assert.ok(receipt);
 
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await receipt.whenSettled();
   assert.strictEqual(receipt.status, ReceiptStatus.DELIVERED);
 });

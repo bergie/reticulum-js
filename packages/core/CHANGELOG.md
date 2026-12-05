@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+### Fixed
+- De-flaked the transport test suite (test-only): tests that waited a fixed `setTimeout` sleep for an async chain — a WebCrypto hash, a peer transport's routing, a Resource assembly, the pending-REQUEST registration — now wait on the actual condition (`PacketReceipt.whenSettled()`, or a shared `waitFor` poll helper in `test/helpers/wait-for.js`), and the §6.7 keepalive watchdog tests use a cadence with real margin over the fixed 1 Hz tick. A fixed sleep races the very chain it waits for and failed intermittently when the whole suite ran in parallel under CPU contention (observed in `path_request`, `request_response`, `proof`, `resource`, `link_spec`).
 ### Added
 - `TransportCore.recallAnnounceAppData(destinationHash)` recalls the app_data of the last-heard announce for a destination (or `null`) — the documented path for protocol code that reads announce metadata, such as the RFed §2 announce app_data a device needs (stamp cost, protocol version, backup flag).
 ### Fixed

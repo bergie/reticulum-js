@@ -32,8 +32,9 @@ import {
 } from "../../src/core/packet.js";
 import { Resource } from "../../src/core/resource.js";
 import { Link, LinkStatus } from "../../src/transport/link.js";
-import { toHex } from "../../src/utils/encoding.js";
+import { bytesEqual, toHex } from "../../src/utils/encoding.js";
 import { MicroMsgPack } from "../../src/utils/msgpack.js";
+import { waitFor } from "../helpers/wait-for.js";
 
 /**
  * Mock transport: sendPacket forwards to the paired transport, which routes
@@ -181,8 +182,12 @@ test("§11.1 REQUEST packet is msgpack [ts, path_hash, data], context REQUEST, c
 
   // Don't await — we only want to inspect the emitted packet.
   const p = initiator.request("/page/index.mu");
-  // Let the synchronous send run.
-  await new Promise((r) => setTimeout(r, 10));
+  // Let the asynchronous send land — deterministically.
+  await waitFor(() =>
+    initiatorTransport.receivedPackets.some(
+      (p) => p.contextByte === ContextType.REQUEST,
+    ),
+  );
   // Avoid the default-timeout rejection failing the test.
   initiator.teardown().catch(() => {});
   p.catch(() => {});
@@ -224,7 +229,11 @@ test("§11.1 data is encoded ONCE — a dict decodes back to a map, not bytes", 
 
   const formData = { field_message: "hello", field_active: "true" };
   const p = initiator.request("/page/submit.mu", formData);
-  await new Promise((r) => setTimeout(r, 10));
+  await waitFor(() =>
+    initiatorTransport.receivedPackets.some(
+      (p) => p.contextByte === ContextType.REQUEST,
+    ),
+  );
   initiator.teardown().catch(() => {});
   p.catch(() => {});
 
@@ -246,7 +255,11 @@ test("§11.1 default data is msgpack nil for a plain GET", async () => {
   initiatorTransport.receivedPackets.length = 0;
 
   const p = initiator.request("/page/index.mu");
-  await new Promise((r) => setTimeout(r, 10));
+  await waitFor(() =>
+    initiatorTransport.receivedPackets.some(
+      (p) => p.contextByte === ContextType.REQUEST,
+    ),
+  );
   initiator.teardown().catch(() => {});
   p.catch(() => {});
 
@@ -271,7 +284,11 @@ test("§11.1/§11.2 request_id = SHA256(get_hashable_part(wire REQUEST))[:16], i
   initiatorTransport.receivedPackets.length = 0;
 
   const p = initiator.request("/rpc/echo", "ping");
-  await new Promise((r) => setTimeout(r, 10));
+  await waitFor(() =>
+    initiatorTransport.receivedPackets.some(
+      (p) => p.contextByte === ContextType.REQUEST,
+    ),
+  );
   initiator.teardown().catch(() => {});
   p.catch(() => {});
 
@@ -476,7 +493,7 @@ test("§11.4 ALLOW_NONE rejects the request (no response, times out)", async () 
 });
 
 test("§11.4 ALLOW_LIST rejects when the initiator has not identified", async () => {
-  const { initiator, responder, responderDest } = await makeEstablishedPair();
+  const { initiator, responderDest } = await makeEstablishedPair();
   const allowed = await Identity.generate();
   await responderDest.registerRequestHandler("/rpc/list", {
     responseGenerator: async () => "secret",
@@ -492,11 +509,19 @@ test("§11.4 ALLOW_LIST rejects when the initiator has not identified", async ()
 });
 
 test("§11.4 ALLOW_LIST accepts when an identified identity is on the list", async () => {
-  const { initiator, responderDest } = await makeEstablishedPair();
+  const { initiator, responder, responderDest } = await makeEstablishedPair();
   const initiatorIdentity = await Identity.generate();
   await initiator.identify(initiatorIdentity);
-  // Drain the identify packet through the peer transport.
-  await new Promise((r) => setTimeout(r, 20));
+  // Drain the identify packet through the peer transport — wait until the
+  // responder's link has recorded the identity, deterministically.
+  await waitFor(
+    () =>
+      responder.remoteIdentity &&
+      bytesEqual(
+        responder.remoteIdentity.identityHash,
+        initiatorIdentity.identityHash,
+      ),
+  );
 
   await responderDest.registerRequestHandler("/rpc/list", {
     responseGenerator: async (_p, _d, _id, remoteIdentity) =>
@@ -529,8 +554,8 @@ test("§11.5 tearing the link down rejects in-flight requests", async () => {
   const { initiator } = await makeEstablishedPair();
   const p = initiator.request("/rpc/whatever", null, { timeout: 5000 });
   // request() registers its pending entry asynchronously, after the
-  // prepare/hash chain resolves — wait a tick for it to land.
-  await new Promise((r) => setTimeout(r, 10));
+  // prepare/hash chain resolves — wait for it deterministically.
+  await waitFor(() => initiator.pendingRequests.size === 1);
   assert.strictEqual(initiator.pendingRequests.size, 1);
   await initiator.teardown();
   await assert.rejects(p, /Link closed before RESPONSE arrived/);
@@ -588,8 +613,8 @@ test("§11.5 teardown during an in-flight transmit rejects request() (no orphan)
   };
   const pending = initiator.request("/rpc/hang", null, { timeout: 5000 });
   // Wait for the pending entry to land (registered asynchronously after the
-  // prepare/hash chain resolves).
-  await new Promise((r) => setTimeout(r, 20));
+  // prepare/hash chain resolves) — deterministically.
+  await waitFor(() => initiator.pendingRequests.size === 1);
   assert.strictEqual(initiator.pendingRequests.size, 1);
 
   await initiator.teardown();

@@ -26,6 +26,7 @@ import {
 import { Link, LinkStatus } from "../../src/transport/link.js";
 import { toHex } from "../../src/utils/encoding.js";
 import { MicroMsgPack } from "../../src/utils/msgpack.js";
+import { waitFor } from "../helpers/wait-for.js";
 
 /**
  * Loopback transport. Delivery is deferred to a separate microtask so that
@@ -628,7 +629,7 @@ describe("RNS 1.6.0 resource advertisement parity", () => {
     responder.addEventListener("resource", (event) => {
       incoming = /** @type {CustomEvent} */ (event).detail.resource;
     });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await waitFor(() => incoming);
     assert.ok(incoming, "responder accepted the advertisement");
     assert.strictEqual(
       /** @type {Resource} */ (incoming).appFlag,

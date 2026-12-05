@@ -910,10 +910,13 @@ async function makeSeverablePair() {
 test("§6.7 a link whose peer vanished is torn down even while keepalives are being sent (no zombie links)", async () => {
   const { initiator, transportI } = await makeSeverablePair();
 
-  // Shrink the cadence so the 1 s watchdog tick sees a full cycle:
-  // keepalive every 0.6 s, stale after 1.2 s (the STALE_FACTOR relation).
-  initiator.keepaliveInterval = 0.6;
-  initiator.staleTime = 1.2;
+  // Shrink the horizon so the fixed 1 Hz watchdog tick detects staleness
+  // well inside the deadline, even under full-suite CPU contention (the tick
+  // can be starved for seconds when the suite runs in parallel): stale after
+  // 0.6 s (the STALE_FACTOR relation to a 0.3 s keepalive cadence), detected
+  // by the first tick past it.
+  initiator.keepaliveInterval = 0.3;
+  initiator.staleTime = 0.6;
 
   // The peer goes away without a LINKCLOSE. The initiator keeps "sending"
   // keepalive pings (the mock accepts the write) but nothing comes back.
@@ -923,7 +926,7 @@ test("§6.7 a link whose peer vanished is torn down even while keepalives are be
   // sending a ping refreshes only `last_keepalive`, never liveness. The old
   // behaviour reset `last_inbound` on every ping, so the link stayed ACTIVE
   // forever and every send over the zombie silently vanished.
-  const deadline = Date.now() + 5000;
+  const deadline = Date.now() + 8000;
   while (initiator.status !== LinkStatus.CLOSED && Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 50));
   }
@@ -953,13 +956,17 @@ test("§6.7 a link whose peer vanished is torn down even while keepalives are be
 test("§6.7 keepalive ping/pong refreshes liveness on a healthy link", async () => {
   const { initiator } = await makeSeverablePair();
 
-  initiator.keepaliveInterval = 0.6;
-  initiator.staleTime = 1.2;
+  // The watchdog pings at most once per its fixed 1 Hz tick, so the real
+  // ping gap is 1 s regardless of `keepaliveInterval` — keep the stale
+  // horizon comfortably above it (0.75/1.5 keeps the STALE_FACTOR relation).
+  initiator.keepaliveInterval = 0.75;
+  initiator.staleTime = 1.5;
 
   // Leave the pair connected: each ping is answered with a pong, and the pong
   // (inbound traffic) refreshes `last_inbound`. The link must stay ACTIVE well
-  // past the stale horizon of a silent link.
-  await new Promise((r) => setTimeout(r, 4000));
+  // past the stale horizon of a silent link (1.5 s, detected by the 1 Hz tick
+  // at up to ~2.5 s) — 3.5 s is a full horizon over, even under load.
+  await new Promise((r) => setTimeout(r, 3500));
   assert.strictEqual(
     initiator.status,
     LinkStatus.ACTIVE,

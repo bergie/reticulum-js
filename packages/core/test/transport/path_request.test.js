@@ -19,6 +19,7 @@ import {
 import { Interface } from "../../src/interfaces/base.js";
 import { TransportCore } from "../../src/transport/transport.js";
 import { bytesEqual, toHex } from "../../src/utils/encoding.js";
+import { waitFor } from "../helpers/wait-for.js";
 
 /** Captures broadcast packets (announces / path-responses). */
 class CapturingLayer {
@@ -324,8 +325,9 @@ test("end-to-end: A requests a path, B answers, A receives a validated announce"
     /** @type {Uint8Array} */ (destB.destinationHash),
   );
 
-  // Let the async request → response → announce round-trip complete.
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // Let the async request → response → announce round-trip complete —
+  // deterministically (a fixed sleep races the chain it waits for).
+  await waitFor(() => received);
 
   assert.ok(received, "A should receive B's path-response announce");
   assert.ok(
