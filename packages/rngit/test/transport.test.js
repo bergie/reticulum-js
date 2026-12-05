@@ -9,6 +9,7 @@
  * comparing the result against the fixture repository created with the
  * system git.
  */
+import "@reticulum/core/test/helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";

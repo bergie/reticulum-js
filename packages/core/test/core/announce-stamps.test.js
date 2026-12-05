@@ -463,12 +463,43 @@ test("stamping can be disabled — unstamped announce emission", async () => {
   }
 });
 
-test("destination stamping and enforcement are on by default (RNS 1.6.2)", () => {
-  assert.strictEqual(TransportCore.STAMP_DESTINATIONS, true);
-  assert.strictEqual(TransportCore.STAMP_PATH_REQUESTS, true);
-  assert.strictEqual(TransportCore.STAMPS_ENFORCED, true);
-  assert.strictEqual(TransportCore.LR_STAMPS_ENFORCED, true);
-  assert.strictEqual(TransportCore.ALWAYS_STAMP_LINK_REQUESTS, true);
+test("shipped stamp defaults are the RNS 1.6.2 values (fresh process)", async () => {
+  // Under runners that share one process across test files (bun), import-time
+  // mutations of the class knobs from other files make an in-process default
+  // assertion unreliable. The shipped defaults are read in a fresh subprocess.
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const run = promisify(execFile);
+  const code = [
+    'import { TransportCore } from "./src/transport/transport.js";',
+    "console.log(JSON.stringify({",
+    "  stampDestinations: TransportCore.STAMP_DESTINATIONS,",
+    "  stampPathRequests: TransportCore.STAMP_PATH_REQUESTS,",
+    "  stampsEnforced: TransportCore.STAMPS_ENFORCED,",
+    "  lrStampsEnforced: TransportCore.LR_STAMPS_ENFORCED,",
+    "  alwaysStampLinkRequests: TransportCore.ALWAYS_STAMP_LINK_REQUESTS,",
+    "  destinationValue: TransportCore.DESTINATION_VALUE,",
+    "  destinationCost: TransportCore.DESTINATION_COST,",
+    "  prValue: TransportCore.PR_VALUE,",
+    "  lrCost: TransportCore.LR_COST,",
+    "}));",
+  ].join("\n");
+  const { stdout } = await run(
+    process.execPath,
+    ["--input-type=module", "-e", code],
+    { cwd: import.meta.dirname + "/../.." },
+  );
+  const defaults = JSON.parse(stdout);
+  assert.strictEqual(defaults.stampDestinations, true);
+  assert.strictEqual(defaults.stampPathRequests, true);
+  // RNS 1.6.2: enforcement on, link requests stamped even without a cost.
+  assert.strictEqual(defaults.stampsEnforced, true);
+  assert.strictEqual(defaults.lrStampsEnforced, true);
+  assert.strictEqual(defaults.alwaysStampLinkRequests, true);
+  assert.strictEqual(defaults.destinationValue, 25.0);
+  assert.strictEqual(defaults.destinationCost, 23.5);
+  assert.strictEqual(defaults.prValue, 15.8);
+  assert.strictEqual(defaults.lrCost, 12.5);
 });
 
 test("committed JS-emitted fixture stays Python-identical", async () => {

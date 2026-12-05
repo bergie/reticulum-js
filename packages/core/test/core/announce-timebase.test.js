@@ -12,16 +12,21 @@ import "../helpers/cheap-stamps.js";
  * pins it off for the other suites.
  */
 import { strict as assert } from "node:assert";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { Destination } from "../../src/core/destination.js";
 import { Identity } from "../../src/core/identity.js";
 import { DestType } from "../../src/core/packet.js";
 import { TransportCore } from "../../src/transport/transport.js";
 
 // The cheap-stamps helper pins the throttle off for announce-heavy suites;
-// this file is the one place that tests the throttle itself, so restore the
-// production default.
+// this file is the one place that tests the throttle itself. Restore the
+// pre-file value in `after` so the re-enable does not leak into later files
+// sharing this worker (under Node's per-file processes this is a no-op).
+const originalThrottle = TransportCore.THROTTLE_TIMEBASE_ANNOUNCES;
 TransportCore.THROTTLE_TIMEBASE_ANNOUNCES = true;
+after(() => {
+  TransportCore.THROTTLE_TIMEBASE_ANNOUNCES = originalThrottle;
+});
 
 /** Reads the whole-second timebase out of an announce payload's random_hash. */
 function timebaseOf(packet) {

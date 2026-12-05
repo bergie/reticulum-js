@@ -74,39 +74,48 @@ test("initiator mines the ephemeral X25519 key against the announced cost", asyn
   await t.test(
     "stamped at LR_COST even when no cost was announced (1.6.2)",
     async () => {
-      const transport = new TransportCore();
-      transport.sendPacket = async (/** @type {Packet} */ pkt) => pkt;
-      const identity = await Identity.generate();
-      const dest = await Destination.OUT(
-        "remote",
-        DestType.SINGLE,
-        identity,
-        /** @type {any} */ ({ transport }),
-      );
-      transport.recallLinkCost = async () => null;
       // RNS 1.6.2: link requests are stamped even without an announced cost
-      // (`ALWAYS_STAMP_LRS`), at `LR_COST`.
-      assert.strictEqual(TransportCore.ALWAYS_STAMP_LINK_REQUESTS, true);
-      /** @type {Packet[]} */
-      const captured = [];
-      transport.sendPacket = async (/** @type {Packet} */ pkt) => {
-        captured.push(pkt);
-        return pkt;
-      };
+      // (`ALWAYS_STAMP_LRS`), at `LR_COST`. Under runners sharing one process
+      // (bun) the shipped default may already have been pinned off by another
+      // file's helper import, so the knob is set explicitly here; the shipped
+      // default itself is asserted in a fresh subprocess by
+      // announce-stamps.test.js.
+      const originalAlways = TransportCore.ALWAYS_STAMP_LINK_REQUESTS;
+      TransportCore.ALWAYS_STAMP_LINK_REQUESTS = true;
+      try {
+        const transport = new TransportCore();
+        transport.sendPacket = async (/** @type {Packet} */ pkt) => pkt;
+        const identity = await Identity.generate();
+        const dest = await Destination.OUT(
+          "remote",
+          DestType.SINGLE,
+          identity,
+          /** @type {any} */ ({ transport }),
+        );
+        transport.recallLinkCost = async () => null;
+        /** @type {Packet[]} */
+        const captured = [];
+        transport.sendPacket = async (/** @type {Packet} */ pkt) => {
+          captured.push(pkt);
+          return pkt;
+        };
 
-      const link = await Link.initiate(dest, transport);
-      const x25519Pub = link.ephemeralX25519Pub;
-      // The ephemeral sig pub is the second 32 bytes of the LINKREQUEST body.
-      const material = concatBytes(
-        /** @type {Uint8Array} */ (dest.destinationHash),
-        captured[0].payload.slice(32, 64),
-      );
-      assert.strictEqual(
-        await stampValid(x25519Pub, TransportCore.LR_COST, material),
-        true,
-        "the mined key validates against LR_COST",
-      );
-      assert.strictEqual(link.stampStatus, null);
+        const link = await Link.initiate(dest, transport);
+        const x25519Pub = link.ephemeralX25519Pub;
+        // The ephemeral sig pub is the second 32 bytes of the LINKREQUEST body.
+        const material = concatBytes(
+          /** @type {Uint8Array} */ (dest.destinationHash),
+          captured[0].payload.slice(32, 64),
+        );
+        assert.strictEqual(
+          await stampValid(x25519Pub, TransportCore.LR_COST, material),
+          true,
+          "the mined key validates against LR_COST",
+        );
+        assert.strictEqual(link.stampStatus, null);
+      } finally {
+        TransportCore.ALWAYS_STAMP_LINK_REQUESTS = originalAlways;
+      }
     },
   );
 
