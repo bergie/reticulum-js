@@ -14,6 +14,7 @@
  *
  * @module test/transport/link_mtu_discovery
  */
+import "../helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { Destination, Direction } from "../../src/core/destination.js";

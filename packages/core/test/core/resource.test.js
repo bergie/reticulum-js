@@ -8,6 +8,7 @@
  * compression via an injected module, map_hash-based placement, and
  * advertisement rejection.
  */
+import "../helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import { describe, test } from "node:test";
 import { Destination, Direction } from "../../src/core/destination.js";

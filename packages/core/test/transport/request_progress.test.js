@@ -7,6 +7,7 @@
  * per-segment positions for split transfers, since segments transfer
  * strictly one at a time.
  */
+import "../helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import { describe, test } from "node:test";
 import { Allow, Destination, Direction } from "../../src/core/destination.js";

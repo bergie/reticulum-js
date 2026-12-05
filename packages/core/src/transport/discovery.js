@@ -48,14 +48,18 @@ export const ASPECT = `${APP_NAME}.discovery.interface`;
 export const DEFAULT_STAMP_VALUE = 16;
 
 /**
- * HKDF expansion rounds for the discovery stamp workblock. Deliberately cheap
- * (vs LXMF messages' 3000): discovery is high-frequency and store-and-forward.
- *
- * This is the generation-side round count (Python `InterfaceAnnouncer` still
- * mines with it); RNS 1.6.1 validators additionally accept stamps mined
- * without expansion, so {@link parseDiscoveryAnnounce} checks both.
+ * HKDF expansion rounds for the discovery stamp workblock. RNS 1.6.2 moved
+ * interface discovery stamps onto the universal non-expanded network-stamp
+ * workblock format (`InterfaceAnnouncer.WORKBLOCK_EXPAND_ROUNDS` = 0), and
+ * accepts the legacy expanded form only through the 1.6.2 → 1.6.3 transition
+ * window (`WORKBLOCK_EXPAND_ROUNDS_LEGACY`). Emission uses the current
+ * format; {@link parseDiscoveryAnnounce} checks the current one first and
+ * the legacy one as the fallback.
  */
-export const WORKBLOCK_EXPAND_ROUNDS = 20;
+export const WORKBLOCK_EXPAND_ROUNDS = 0;
+
+/** The pre-1.6.2 expanded discovery workblock (legacy compat, goes away in 1.6.3). */
+export const WORKBLOCK_EXPAND_ROUNDS_LEGACY = 20;
 
 /** Discovery announce `app_data` flag bits (the leading flags byte). */
 export const FLAG_SIGNED = 0b00000001;
@@ -548,7 +552,10 @@ export async function parseDiscoveryAnnounce(
   let value = await stampValue(workblockNE, stamp);
   let valid = await stampValid(stamp, requiredValue, workblockNE);
   if (!valid) {
-    const workblock = await stampWorkblock(infohash, WORKBLOCK_EXPAND_ROUNDS);
+    const workblock = await stampWorkblock(
+      infohash,
+      WORKBLOCK_EXPAND_ROUNDS_LEGACY,
+    );
     value = await stampValue(workblock, stamp);
     valid = await stampValid(stamp, requiredValue, workblock);
   }

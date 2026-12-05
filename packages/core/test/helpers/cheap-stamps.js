@@ -17,3 +17,14 @@ import { TransportCore } from "../../src/transport/transport.js";
 TransportCore.DESTINATION_VALUE = 8.0;
 TransportCore.DESTINATION_COST = 7.5;
 TransportCore.PR_VALUE = 8.0;
+TransportCore.LR_COST = 8.0;
+// The 1.6.2 enforcement defaults reject unstamped/under-stamped announces,
+// path requests and link requests; these tests exercise plumbing, not stamp
+// policy — the policy tests (announce-stamps, link_stamps, link_malformed)
+// set their own knobs. Same for the 1.6.2 timebase-equivalent announce
+// emission throttle: announce-heavy tests emit several announces per second
+// on purpose.
+TransportCore.STAMPS_ENFORCED = false;
+TransportCore.LR_STAMPS_ENFORCED = false;
+TransportCore.ALWAYS_STAMP_LINK_REQUESTS = false;
+TransportCore.THROTTLE_TIMEBASE_ANNOUNCES = false;

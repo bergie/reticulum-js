@@ -71,37 +71,84 @@ test("initiator mines the ephemeral X25519 key against the announced cost", asyn
     assert.strictEqual(link.stampStatus, null);
   });
 
-  await t.test("unstamped when no cost was announced", async () => {
-    const transport = new TransportCore();
-    transport.sendPacket = async (/** @type {Packet} */ pkt) => pkt;
-    const identity = await Identity.generate();
-    const dest = await Destination.OUT(
-      "remote",
-      DestType.SINGLE,
-      identity,
-      /** @type {any} */ ({ transport }),
-    );
-    transport.recallLinkCost = async () => null;
-    assert.strictEqual(TransportCore.ALWAYS_STAMP_LINK_REQUESTS, false);
-    /** @type {Packet[]} */
-    const captured = [];
-    transport.sendPacket = async (/** @type {Packet} */ pkt) => {
-      captured.push(pkt);
-      return pkt;
-    };
+  await t.test(
+    "stamped at LR_COST even when no cost was announced (1.6.2)",
+    async () => {
+      const transport = new TransportCore();
+      transport.sendPacket = async (/** @type {Packet} */ pkt) => pkt;
+      const identity = await Identity.generate();
+      const dest = await Destination.OUT(
+        "remote",
+        DestType.SINGLE,
+        identity,
+        /** @type {any} */ ({ transport }),
+      );
+      transport.recallLinkCost = async () => null;
+      // RNS 1.6.2: link requests are stamped even without an announced cost
+      // (`ALWAYS_STAMP_LRS`), at `LR_COST`.
+      assert.strictEqual(TransportCore.ALWAYS_STAMP_LINK_REQUESTS, true);
+      /** @type {Packet[]} */
+      const captured = [];
+      transport.sendPacket = async (/** @type {Packet} */ pkt) => {
+        captured.push(pkt);
+        return pkt;
+      };
 
-    const link = await Link.initiate(dest, transport);
-    // The key is unmined randomness — below the announced cost with
-    // overwhelming probability.
-    const material = concatBytes(
-      /** @type {Uint8Array} */ (dest.destinationHash),
-      captured[0].payload.slice(32, 64),
-    );
-    assert.strictEqual(
-      await stampValid(link.ephemeralX25519Pub, 8, material),
-      false,
-    );
-  });
+      const link = await Link.initiate(dest, transport);
+      const x25519Pub = link.ephemeralX25519Pub;
+      // The ephemeral sig pub is the second 32 bytes of the LINKREQUEST body.
+      const material = concatBytes(
+        /** @type {Uint8Array} */ (dest.destinationHash),
+        captured[0].payload.slice(32, 64),
+      );
+      assert.strictEqual(
+        await stampValid(x25519Pub, TransportCore.LR_COST, material),
+        true,
+        "the mined key validates against LR_COST",
+      );
+      assert.strictEqual(link.stampStatus, null);
+    },
+  );
+
+  await t.test(
+    "unstamped when no cost was announced and always-stamp is off",
+    async () => {
+      const original = TransportCore.ALWAYS_STAMP_LINK_REQUESTS;
+      TransportCore.ALWAYS_STAMP_LINK_REQUESTS = false;
+      try {
+        const transport = new TransportCore();
+        transport.sendPacket = async (/** @type {Packet} */ pkt) => pkt;
+        const identity = await Identity.generate();
+        const dest = await Destination.OUT(
+          "remote",
+          DestType.SINGLE,
+          identity,
+          /** @type {any} */ ({ transport }),
+        );
+        transport.recallLinkCost = async () => null;
+        /** @type {Packet[]} */
+        const captured = [];
+        transport.sendPacket = async (/** @type {Packet} */ pkt) => {
+          captured.push(pkt);
+          return pkt;
+        };
+
+        const link = await Link.initiate(dest, transport);
+        // The key is unmined randomness — below the announced cost with
+        // overwhelming probability.
+        const material = concatBytes(
+          /** @type {Uint8Array} */ (dest.destinationHash),
+          captured[0].payload.slice(32, 64),
+        );
+        assert.strictEqual(
+          await stampValid(link.ephemeralX25519Pub, 8, material),
+          false,
+        );
+      } finally {
+        TransportCore.ALWAYS_STAMP_LINK_REQUESTS = original;
+      }
+    },
+  );
 });
 
 test("responder validates the stamp and records its value", async () => {
@@ -192,6 +239,7 @@ test("enforcement rejects insufficient link request stamps", async () => {
 
   const transport = new TransportCore();
   transport.sendPacket = async (/** @type {Packet} */ pkt) => pkt;
+  // Enforcing (the 1.6.2 default): the crafted unstamped request is rejected.
   const originalEnforced = TransportCore.LR_STAMPS_ENFORCED;
   TransportCore.LR_STAMPS_ENFORCED = true;
   try {
@@ -203,9 +251,14 @@ test("enforcement rejects insufficient link request stamps", async () => {
     TransportCore.LR_STAMPS_ENFORCED = originalEnforced;
   }
 
-  // Non-enforcing (upstream 1.6.0 default): the same request is accepted and
+  // Non-enforcing (the knob off): the same request is accepted and
   // the (insufficient) value is recorded.
-  const link = await Link.accept(dest, transport, packet, null);
-  assert.strictEqual(link.stampStatus, true);
-  assert.ok(link.stampCost !== null && link.stampCost < 16.0);
+  TransportCore.LR_STAMPS_ENFORCED = false;
+  try {
+    const link = await Link.accept(dest, transport, packet, null);
+    assert.strictEqual(link.stampStatus, true);
+    assert.ok(link.stampCost !== null && link.stampCost < 16.0);
+  } finally {
+    TransportCore.LR_STAMPS_ENFORCED = originalEnforced;
+  }
 });

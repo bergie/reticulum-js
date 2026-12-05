@@ -306,6 +306,17 @@ export class Destination extends EventTarget {
     // every path response.
     /** @type {Map<string, {time: number, announceData: Uint8Array, hasRatchet: boolean}>} */
     this.pathResponses = new Map();
+    /**
+     * The whole-second timebase of the last announce this destination
+     * emitted (`Destination.announce_timebase`): transit relays order path
+     * table replacements by it, so a second announce in the same second
+     * carries no new information. RNS 1.6.2 defers such an emission once
+     * and drops it if it is still the same second after the wait.
+     * @type {number}
+     */
+    this.announceTimebase = 0;
+    /** @type {boolean} Whether a timebase-deferred announce is already waiting. */
+    this._timebaseDeferredWaiting = false;
   }
 
   /**
@@ -753,6 +764,47 @@ export class Destination extends EventTarget {
       throw new Error("Destination hashes not computed.");
     }
 
+    // RNS 1.6.2 (Python `Destination._announce`): a non-path-response
+    // announce whose whole-second timebase is not newer than the last one
+    // this destination emitted is deferred once by 2.5 s and dropped if it
+    // is still the same second after the wait. Transit relays order path
+    // table replacements by the timebase, so a same-second announce is
+    // useless airtime — and two emissions in one second would make the
+    // later one indistinguishable from a replay to the replacement logic.
+    if (
+      contextByte !== ContextType.PATH_RESPONSE &&
+      TransportCore.THROTTLE_TIMEBASE_ANNOUNCES
+    ) {
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (nowSec <= this.announceTimebase) {
+        if (this._timebaseDeferredWaiting) {
+          log(
+            "Destination",
+            `Timebase-equivalent announce emission with already deferred announce attempted, dropping`,
+            LogLevel.WARNING,
+          );
+          return;
+        }
+        log(
+          "Destination",
+          `Timebase-equivalent announce emission attempted, deferring`,
+          LogLevel.DEBUG,
+        );
+        this._timebaseDeferredWaiting = true;
+        setTimeout(() => {
+          this._timebaseDeferredWaiting = false;
+          this._emitAnnounce(contextByte, generation, tag).catch((err) =>
+            log(
+              "Destination",
+              `Error while processing timebase-deferred announce: ${err}`,
+              LogLevel.ERROR,
+            ),
+          );
+        }, 2500);
+        return;
+      }
+    }
+
     const tagKey =
       contextByte === ContextType.PATH_RESPONSE && tag ? toHex(tag) : null;
 
@@ -785,10 +837,12 @@ export class Destination extends EventTarget {
       //    Transit relays decode bytes [5:10] as the emission timestamp for
       //    path-table replacement ordering (§4.5 step 6.3). 10 fully-random
       //    bytes would be the microReticulum bug (§9.10).
+      const announceTimebase = Math.floor(Date.now() / 1000);
       const randomHash = createAnnounceRandomHash(
         Identity.getRandomHash(),
-        Math.floor(Date.now() / 1000),
+        announceTimebase,
       );
+      this.announceTimebase = announceTimebase;
 
       // 2. Fetch the 64-byte Public Key (32 bytes X25519 + 32 bytes Ed25519)
       const pubKey = await this.identity.getPublicKey();

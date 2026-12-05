@@ -6,6 +6,7 @@
  * Link implementation lives in `src/transport/link.js`; these tests pin its
  * public behaviour and the on-the-wire byte layouts.
  */
+import "../helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import {

@@ -20,6 +20,7 @@
  * handshake never completes — so the test fails before the fix by timing out,
  * and passes after it by completing over the arrival interface.
  */
+import "../helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import {

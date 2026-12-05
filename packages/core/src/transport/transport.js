@@ -929,15 +929,17 @@ export class TransportCore extends EventTarget {
   static STAMPS_ENABLED = true;
   /**
    * Whether announce and path-request stamp requirements are enforced
-   * (`Transport.STAMPS_ENFORCED`). Upstream keeps this off in 1.6.0/1.6.1;
-   * 1.6.2 flips it on. Unstamped traffic is dropped when true.
+   * (`Transport.STAMPS_ENFORCED`, upstream default: on since 1.6.2).
+   * Unstamped or under-stamped announces and path requests are dropped when
+   * true.
    */
-  static STAMPS_ENFORCED = false;
+  static STAMPS_ENFORCED = true;
   /**
    * Whether link-request stamp requirements are enforced
-   * (`Transport.LR_STAMPS_ENFORCED`). Off until upstream enforcement flips.
+   * (`Transport.LR_STAMPS_ENFORCED`, upstream default: on since 1.6.2).
+   * Under-stamped link requests are rejected when true.
    */
-  static LR_STAMPS_ENFORCED = false;
+  static LR_STAMPS_ENFORCED = true;
   /**
    * Whether announces emitted by this instance carry destination stamps
    * (`Transport.STAMP_DESTINATIONS`, upstream default: on since 1.6.1).
@@ -959,9 +961,17 @@ export class TransportCore extends EventTarget {
   static STAMP_LINK_REQUESTS = true;
   /**
    * Stamp link requests even when the destination announced no cost
-   * (`Transport.ALWAYS_STAMP_LRS`, upstream default: off).
+   * (`Transport.ALWAYS_STAMP_LRS`, upstream default: on since 1.6.2).
    */
-  static ALWAYS_STAMP_LINK_REQUESTS = false;
+  static ALWAYS_STAMP_LINK_REQUESTS = true;
+  /**
+   * Whether a non-path-response announce whose whole-second timebase is not
+   * newer than the destination's last emission is deferred (RNS 1.6.2,
+   * Python `Destination._announce`: deferred once by 2.5 s, dropped if still
+   * the same second). Transit relays order path table replacements by the
+   * timebase, so a same-second announce is useless airtime.
+   */
+  static THROTTLE_TIMEBASE_ANNOUNCES = true;
   /**
    * Required link request stamp cost when a destination announced none
    * (`Transport.LR_COST`).

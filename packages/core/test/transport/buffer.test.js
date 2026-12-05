@@ -13,6 +13,7 @@
  *
  * The mock-transport harness mirrors `channel.test.js`.
  */
+import "../helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { Allow, Destination, Direction } from "../../src/core/destination.js";

@@ -20,6 +20,7 @@
  * `_handleRequest`, `_handleResponse`, `_sendResponse`, `_authorizeRequest`)
  * plus `Destination.registerRequestHandler` / `Allow`.
  */
+import "../helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { Allow, Destination, Direction } from "../../src/core/destination.js";

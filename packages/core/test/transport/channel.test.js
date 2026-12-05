@@ -15,6 +15,7 @@
  * The mock-transport harness mirrors `request_response.test.js` so a full
  * LINKREQUEST/LRPROOF/LRRTT handshake completes and both links reach ACTIVE.
  */
+import "../helpers/cheap-stamps.js";
 import { strict as assert } from "node:assert";
 import test from "node:test";
 import { Allow, Destination, Direction } from "../../src/core/destination.js";

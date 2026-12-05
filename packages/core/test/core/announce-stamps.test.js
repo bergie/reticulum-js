@@ -305,6 +305,11 @@ test("stamped emission appends a valid extension payload", async () => {
   const originalStamp = TransportCore.STAMP_DESTINATIONS;
   const originalValue = TransportCore.DESTINATION_VALUE;
   const originalCost = TransportCore.DESTINATION_COST;
+  // This test announces the same destination twice within one second to
+  // prove stamp reuse — pin off the 1.6.2 timebase throttle, which would
+  // otherwise defer the second emission.
+  const originalThrottle = TransportCore.THROTTLE_TIMEBASE_ANNOUNCES;
+  TransportCore.THROTTLE_TIMEBASE_ANNOUNCES = false;
   try {
     // Cheap values so mining stays instant; targets floor at
     // DESTINATION_VALUE, required cost at DESTINATION_COST.
@@ -458,12 +463,12 @@ test("stamping can be disabled — unstamped announce emission", async () => {
   }
 });
 
-test("destination stamping is on by default (RNS 1.6.1)", () => {
+test("destination stamping and enforcement are on by default (RNS 1.6.2)", () => {
   assert.strictEqual(TransportCore.STAMP_DESTINATIONS, true);
   assert.strictEqual(TransportCore.STAMP_PATH_REQUESTS, true);
-  // Enforcement stays off until upstream flips it.
-  assert.strictEqual(TransportCore.STAMPS_ENFORCED, false);
-  assert.strictEqual(TransportCore.LR_STAMPS_ENFORCED, false);
+  assert.strictEqual(TransportCore.STAMPS_ENFORCED, true);
+  assert.strictEqual(TransportCore.LR_STAMPS_ENFORCED, true);
+  assert.strictEqual(TransportCore.ALWAYS_STAMP_LINK_REQUESTS, true);
 });
 
 test("committed JS-emitted fixture stays Python-identical", async () => {
