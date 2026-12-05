@@ -93,6 +93,15 @@ function _fromHex(hex) {
  */
 
 /**
+ * A derived channel entry — what {@link RFedClient#_channel} caches per name.
+ * @typedef {Object} ChannelEntry
+ * @property {import("@reticulum/core").Identity} identity - The channel's
+ *   derived Identity (holds the EC key to the channel).
+ * @property {Uint8Array} channelHash - 16-byte channel identity hash.
+ * @property {Uint8Array} deliveryHash - The channel's `lxmf.delivery` hash.
+ */
+
+/**
  * The RFed v3 device client.
  */
 export class RFedClient {
@@ -135,7 +144,8 @@ export class RFedClient {
   /**
    * Resolves (and caches) a channel's derived identity and hashes.
    * @param {string} name
-   * @returns {Promise<{ identity: import("@reticulum/core").Identity, channelHash: Uint8Array, deliveryHash: Uint8Array }>}
+   * @returns {Promise<ChannelEntry>} The derived entry (a `name` field is
+   *   added by {@link _channelByHash} on the copy it returns).
    * @private
    */
   async _channel(name) {

@@ -33,7 +33,6 @@ import {
   MAGIC_LENGTH,
   MAGIC_RTID,
   PUBLIC_KEY_LENGTH,
-  STAMP_SIZE,
 } from "./constants.js";
 
 /** Byte length of the full RTID prelude: magic(4) ‖ sender_pub(64). */
