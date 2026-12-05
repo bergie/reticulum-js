@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.11.0] - 2026-12-05
 ### Changed
 - The rfed runner (`src/cli/rfed.js`) now drives the RFed v3 node (`@reticulum/rfed` 0.11, work doc #53): the three v3 stores (`itemStore`, `subscriptions`, `deferred`) persist through the rewritten `src/storage/rfed.js` (`items/<id_hex>.bin` + `items.meta.rmp` + the two `*.rmp` tables, stamps and arrival times preserved), the announce and its 6-hour cadence are the node's own, and the maintenance tick persists expiry counts. The v1-only levers are gone (`--sync-peer`/`--from-static-only`/`--sync-tick-interval` and the backup-failover flags `--primary-node`/`--secondary-node`/`--owner-offline-secs`/`--trusted-backup-peer`/`--backup-interval`, with the `/rfed/backup/push` protocol behind them), `--stamp-cost` now defaults to 0 (no stamp asked until the operator sets one, RFed §10 item 15), and `--announce-interval-min`/`--no-announce-at-start` are new. Node peer sync (§9) and the §11 transition are not wired into the runner yet.
 ### Fixed

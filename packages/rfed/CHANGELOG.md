@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.11.0] - 2026-12-05
 ### Fixed
 - The JSR publish dry-run panicked inside Deno's slow-types checker on `src/client.js`: the `_channel` JSDoc carried an `import("@reticulum/core")` reference nested two brace levels deep inside `Promise<{ … }>`, and Deno's type rewrite emitted the specifier change twice for that one occurrence (`Text changes were overlapping`). The nested inline type is now a top-level `ChannelEntry` typedef, and no other rfed source nests an `import()` beyond one level.
 ### Changed

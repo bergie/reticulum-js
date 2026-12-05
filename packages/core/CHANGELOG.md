@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.11.0] - 2026-12-05
 ### Fixed
 - The announce-timebase throttle tests forced the same-second precondition deterministically: two announces could straddle a wall-clock second boundary (announce mining time varies), making "the next emission is deferred" depend on timing. Also portable across the runners: the shipped-defaults subprocess probe adapts its spawn form per runtime (Node `--input-type=module -e`, Bun `-e`, Deno stdin), and core's `test:deno` script grants `--allow-run` for it.
 - `@reticulum/lxmf`: the `/offer` "rejects an invalid peering key" test now uses an all-zero key (stamp value 0, below any cost) — a random 32-byte key met a peering cost of 8 by chance (~2^-8), making the test a lottery that CI's Node run lost (`true !== 243`).

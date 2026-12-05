@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [0.11.0] - 2026-12-05
 ### Fixed
 - The `/offer` "rejects an invalid peering key" test now uses an all-zero key (stamp value 0, below any cost): a random 32-byte key met a peering cost of 8 by chance (~2^-8), making the test a lottery that failed intermittently (`true !== 243`).
 
