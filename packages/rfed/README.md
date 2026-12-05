@@ -1,15 +1,13 @@
 # @reticulum/rfed
 
-rfed (Reticulum Federation) for [reticulum-js](https://reticulum.js.org/) —
-federated pub/sub channels, blobs, and node/client sync over the Reticulum
-Network Stack. Wire-compatible with the [upstream `rfed`
-specification](https://github.com/jrl290/RFed) (Rust reference, protocol
-version 1).
+rfed for [reticulum-js](https://reticulum.js.org/) — the RFed standard (version 3) for reticulum-js: channels over the Reticulum Network Stack, spoken between a device and an extended LXMF propagation node. The standard lives in the [upstream RFed repository](https://github.com/jrl290/RFed) (`spec/RFed.md`); the canonical reference node is upstream's Python node, and this package aims to be wire-compatible with it.
+
+This package implements §2 (addresses and the announce), §3 (the link and its hello), §4 (channels) and §10 (limits, expiry and tiers) of the standard. Later phases will cover Distros (§5), wakes (§6), backup (§7), the LXMF propagation node (§8), node peer sync (§9) and the transition (§11); until then a device's silent (backup) hello is refused with `no_backup`, and a subscription's wake flag is recorded but not acted on.
 
 ```js
 import { RFedClient, RFedNode } from "@reticulum/rfed";
 ```
 
-Requires `@reticulum/core` and `@reticulum/lxmf`. See the
-[reticulum-js documentation](https://reticulum.js.org/) for guides and API
-references.
+A node answers device requests on one link to its `rfed.link` address; a device identifies, says `/hello`, and is then served: it subscribes to channels, publishes stamped posts, and pulls what is queued for it. A post's id is derived from its content, so one stamp pays for one post however often it is handed over.
+
+Requires `@reticulum/core` and `@reticulum/lxmf`. See the [reticulum-js documentation](https://reticulum.js.org/) for guides and API references.

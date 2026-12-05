@@ -35,7 +35,6 @@ import {
   PUBLIC_KEY_LENGTH,
   STAMP_SIZE,
 } from "./constants.js";
-import { generateChannelStamp } from "./stamp.js";
 
 /** Byte length of the full RTID prelude: magic(4) ‖ sender_pub(64). */
 const PRELUDE_LENGTH = MAGIC_LENGTH + PUBLIC_KEY_LENGTH; // 68
@@ -61,19 +60,17 @@ const PRELUDE_LENGTH = MAGIC_LENGTH + PUBLIC_KEY_LENGTH; // 68
  *   destination hash (16 bytes) — the LXMF `source_hash`.
  * @param {Message} opts.lxmMessage - LXMF message to wrap. `content`/`fields`
  *   are read here; addressing is overwritten per the spec.
- * @param {number|null} [opts.stampCost=null] - rfed PoW cost. `null` or `0`
- *   disables stamping (no stamp appended); any positive value appends a real
- *   32-byte stamp.
- * @returns {Promise<{ rfedPayload: Uint8Array, channelHash: Uint8Array,
- *   channelDeliveryHash: Uint8Array, innerBlob: Uint8Array,
- *   stamp: Uint8Array|null }>}
+ * The v3 post is the inner blob alone (posts are opaque `bin` to the node,
+ * §4.2); the stamp is a separate `/channel/publish` field the device makes
+ * over `channel(16) ‖ post` (§4.2), so the wrapper carries no stamp.
+ * @returns {Promise<{ channelHash: Uint8Array,
+ *   channelDeliveryHash: Uint8Array, innerBlob: Uint8Array }>}
  */
 export async function wrapChannelMessage({
   channelIdentity,
   senderIdentity,
   senderLxmDeliveryHash,
   lxmMessage,
-  stampCost = null,
 }) {
   const channelHash = channelIdentity.identityHash;
   const channelDeliveryHash = await deliveryHashFor(channelIdentity);
@@ -91,27 +88,10 @@ export async function wrapChannelMessage({
   const plaintext = concatBytes(MAGIC_RTID, senderPub, lxmfTail);
   const innerBlob = await channelIdentity.encrypt(plaintext);
 
-  /** @type {Uint8Array|null} */
-  let stamp = null;
-  if (stampCost && stampCost > 0) {
-    const [generated] = await generateChannelStamp(
-      channelHash,
-      innerBlob,
-      stampCost,
-    );
-    stamp = generated;
-  }
-
-  const rfedPayload = stamp
-    ? concatBytes(channelHash, innerBlob, stamp)
-    : concatBytes(channelHash, innerBlob);
-
   return {
-    rfedPayload,
     channelHash,
     channelDeliveryHash,
     innerBlob,
-    stamp,
   };
 }
 
@@ -151,83 +131,21 @@ export async function wrapChannelMessage({
  *   prelude public key).
  * @param {Uint8Array} opts.payload - Raw application payload.
  * @param {number|null} [opts.stampCost=null] - rfed PoW cost. `null` or `0`
- *   disables stamping (no stamp appended); any positive value appends a real
- *   32-byte stamp.
- * @returns {Promise<{ rfedPayload: Uint8Array, channelHash: Uint8Array,
- *   innerBlob: Uint8Array, stamp: Uint8Array|null }>}
+ * The v3 post is the inner blob alone (§4.2); the stamp is a separate
+ * `/channel/publish` field (§4.2), so the wrapper carries no stamp.
+ * @returns {Promise<{ channelHash: Uint8Array, innerBlob: Uint8Array }>}
  */
 export async function wrapRawChannelMessage({
   channelIdentity,
   senderIdentity,
   payload,
-  stampCost = null,
 }) {
   const channelHash = channelIdentity.identityHash;
   const senderPub = await senderIdentity.getPublicKey();
   const plaintext = concatBytes(MAGIC_RTID, senderPub, payload);
   const innerBlob = await channelIdentity.encrypt(plaintext);
 
-  /** @type {Uint8Array|null} */
-  let stamp = null;
-  if (stampCost && stampCost > 0) {
-    const [generated] = await generateChannelStamp(
-      channelHash,
-      innerBlob,
-      stampCost,
-    );
-    stamp = generated;
-  }
-
-  const rfedPayload = stamp
-    ? concatBytes(channelHash, innerBlob, stamp)
-    : concatBytes(channelHash, innerBlob);
-
-  return { rfedPayload, channelHash, innerBlob, stamp };
-}
-
-/**
- * Splits a fanout delivery payload `[ channel_hash(16) ‖ inner_blob ]` into its
- * two parts. The fanout hop carries no stamp (it was validated and stripped at
- * ingest).
- *
- * @param {Uint8Array} payload
- * @returns {{ channelHash: Uint8Array, innerBlob: Uint8Array }}
- * @throws {Error} when the payload is shorter than a channel hash.
- */
-export function parseFanoutPayload(payload) {
-  if (payload.length < HASH_LENGTH) {
-    throw new Error(
-      `rfed fanout payload too short: ${payload.length} bytes (need at least ${HASH_LENGTH})`,
-    );
-  }
-  return {
-    channelHash: payload.subarray(0, HASH_LENGTH),
-    innerBlob: payload.subarray(HASH_LENGTH),
-  };
-}
-
-/**
- * Splits a SEND payload `[ channel_hash(16) ‖ inner_blob ‖ stamp(32) ]` into
- * its three parts. Use when a stamp is known to be present (the node's
- * `stamp_cost` is non-nil); use {@link parseFanoutPayload} for the stamp-free
- * fanout form.
- *
- * @param {Uint8Array} payload
- * @returns {{ channelHash: Uint8Array, innerBlob: Uint8Array, stamp: Uint8Array }}
- * @throws {Error} when the payload is too short to contain all three parts.
- */
-export function parseSendPayload(payload) {
-  const min = HASH_LENGTH + STAMP_SIZE;
-  if (payload.length < min) {
-    throw new Error(
-      `rfed SEND payload too short: ${payload.length} bytes (need at least ${min})`,
-    );
-  }
-  return {
-    channelHash: payload.subarray(0, HASH_LENGTH),
-    innerBlob: payload.subarray(HASH_LENGTH, payload.length - STAMP_SIZE),
-    stamp: payload.subarray(payload.length - STAMP_SIZE),
-  };
+  return { channelHash, innerBlob };
 }
 
 /**

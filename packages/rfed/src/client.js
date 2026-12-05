@@ -1,212 +1,141 @@
 /**
  * @file client.js
- * @description rfed channel client — subscribe, publish, receive, and pull
- *   against a rfed federation node (work doc #25, Phase 1).
+ * @description The RFed v3 device side (RFed §2, §3, §4, §6, §7.3).
  *
- * Speaks the modern split rfed destinations (`RFed/SPEC.md` §2), all sharing
- * the node's single identity:
+ * A device has one RFed address, `rfed.notify` under its alias, for wakes:
+ * "light weight notify for light weight use" (§2). It has no inbox and no
+ * other RFed address (§2). Everything it asks of a node, and everything the
+ * node sends it while connected, travels on one link to the node's
+ * `rfed.link` (§3): the device identifies with Reticulum's link identify,
+ * sends `/hello`, and is then served.
  *
- *   - `rfed.channel.subscribe` — `/rfed/subscribe` request (caches stamp cost)
- *   - `rfed.channel.publish`   — fire-and-forget DATA SEND (wrapped Phase-0 blob)
- *   - `rfed.channel.pull`      — `/rfed/pull` paging (caller-identified)
+ * The stamp cost of a channel post comes from the node's announce (§2, §4.2),
+ * as LXMF learns a stamp cost: from the announce. A device refused with
+ * `stamp_invalid` asks the network for the node's announce before it stamps
+ * another post (§4.2).
  *
- * Delivery arrives on the client's own inbound `rfed.delivery` destination as a
- * fanout payload `[ channel_hash(16) ‖ inner_blob ]`, which is split and fed to
- * the Phase-0 {@link unwrapChannelMessage}.
- *
- * The client is transport-agnostic: it only needs a Reticulum instance whose
- * transport routes Single-destination packets and whose known-destinations
- * cache has the node's identity recalled (e.g. after hearing its announce).
- *
- * === Publish delivery: DATA or link Resource ===
- *
- * Payloads up to `PUBLISH_DATA_MAX` (the largest payload that fits one
- * plain tokenized packet at the default MTU) go out as a single
- * fire-and-forget DATA packet — the common case for channel updates and
- * state sync. Anything larger would fragment into packets the node drops,
- * so it is instead sent as a Resource over a link to the publish
- * destination. The node ingests both paths identically, matching the
- * reference implementation (whose publish endpoint accepts both single
- * DATA packets and oversized link Resources).
+ * Phase 1 covers the link, the hello, channels end to end, and Forget me.
+ * Later phases add Distros (§5), wakes (§6), backup (§7) and propagation
+ * fetches (§8).
  */
 
 import {
   CORE_INSTANCE_TOKEN,
-  ContextType,
   Destination,
   DestType,
   Identity,
+  LinkStatus,
   MsgPack as MicroMsgPack,
-  Packet,
-  PacketType,
-  Resource,
-  toHex,
   warnIfFragmented,
 } from "@reticulum/core";
-import { LXMessage as Message } from "@reticulum/lxmf";
 import {
-  parseFanoutPayload,
   unwrapChannelMessage,
   unwrapRawChannelMessage,
   wrapChannelMessage,
   wrapRawChannelMessage,
 } from "./blob.js";
 import { deliveryHashFor, deriveChannel } from "./channel.js";
+import {
+  HASH_LENGTH,
+  NODE_LINK_NAME,
+  PATH_CHANNEL_DELIVERY,
+  PATH_CHANNEL_PUBLISH,
+  PATH_CHANNEL_PULL,
+  PATH_CHANNEL_SUBSCRIBE,
+  PATH_CHANNEL_UNSUBSCRIBE,
+  PATH_FORGET,
+  PATH_HELLO,
+  PROTOCOL_VERSION,
+  REFUSAL_STAMP_INVALID,
+} from "./constants.js";
+import { generateChannelStamp } from "./stamp.js";
 
-/** `/rfed/subscribe` request path. */
-const SUBSCRIBE_PATH = "/rfed/subscribe";
-/** `/rfed/unsubscribe` request path. */
-const UNSUBSCRIBE_PATH = "/rfed/unsubscribe";
-/** `/rfed/pull` request path. */
-const PULL_PATH = "/rfed/pull";
-/** `/rfed/notify/*` registration paths (SPEC §9.1). */
-const NOTIFY_REGISTER_PATH = "/rfed/notify/register";
-const NOTIFY_UNREGISTER_PATH = "/rfed/notify/unregister";
-const NOTIFY_CLEAR_PATH = "/rfed/notify/clear";
+/** @param {string} hex @returns {Uint8Array} */
+function _fromHex(hex) {
+  const out = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
 
 /**
- * Largest publish payload sent as a single fire-and-forget DATA packet.
- * Anything larger is sent as a Resource over a link to the publish
- * destination.
- *
- * The value is the largest payload that actually fits one plain tokenized
- * destination packet at the default 500 B MTU: the Token envelope
- * (ephemeral pubkey 32 ‖ iv 16 ‖ hmac 32) plus the packet header and
- * destination hash add 99 bytes over the PKCS7-padded payload, so a 431-byte
- * payload packs to 531 bytes and overflows the MTU (Python RNS throws at
- * pack time; on constrained interfaces the datagram is simply lost). The
- * exact ceiling is 399 bytes (pad16(399) = 400, raw 499); 384 is the
- * block-aligned value kept here for safety margin. (The historical 431 was
- * derived from the *link* MDU, but plain publishes bypass links entirely.)
+ * The decoded hello answer, by position (§3.2).
+ * @typedef {Object} HelloAnswer
+ * @property {Array<[Uint8Array, boolean]>} channels - The device's channels
+ *   here, each with its wake flag.
+ * @property {Array<[Uint8Array, boolean]>} distros - Its Distro Addresses
+ *   here, each with "the node holds this Distro's announce" (§5.2).
+ * @property {Array<[Uint8Array, Uint8Array|null]>} relays - Its relays: wake
+ *   address, and the bridge it goes through.
+ * @property {Array<[Uint8Array, number]>} waiting - A channel hash or Distro
+ *   Address, and how many items are queued for the device.
+ * @property {number} lxmfHeld - LXMF messages held for its Device Address.
+ * @property {number|null} vipCost - A VIP's own stamp cost of a post
+ *   (nil: the announced cost applies).
  */
-const PUBLISH_DATA_MAX = 384;
-
-/** Modern split rfed destination names (SPEC §2). Share the node identity. */
-const CHANNEL_SUBSCRIBE_NAME = "rfed.channel.subscribe";
-const CHANNEL_UNSUBSCRIBE_NAME = "rfed.channel.unsubscribe";
-const CHANNEL_PUBLISH_NAME = "rfed.channel.publish";
-const CHANNEL_PULL_NAME = "rfed.channel.pull";
-/** The client's own inbound delivery destination name. */
-const DELIVERY_NAME = "rfed.delivery";
-/** Split notify registration destination names (SPEC §2). */
-const NOTIFY_REGISTER_NAME = "rfed.notify.register";
-const NOTIFY_UNREGISTER_NAME = "rfed.notify.unregister";
-const NOTIFY_LEGACY_NAME = "rfed.notify";
 
 /**
- * A decoded fanout delivery. LXMF channels yield `kind: "lxmf"` with a
- * verified {@link Message}; raw channels (subscribed via
- * {@link RFedClient#subscribeRaw}) yield `kind: "raw"` with an arbitrary
- * application `payload`. The `kind` field lets a single `onMessage` callback
- * switch on content type.
+ * A decoded channel delivery. See the v1 module's `RFedDecodedMessage` — the
+ * RTID codec is client-side framing and survives (posts are opaque `bin` to
+ * the node, §4.2).
  *
  * @typedef {Object} RFedDecodedMessage
- * @property {"lxmf"|"raw"} kind - Content discriminator.
- * @property {Uint8Array} channelHash - The channel's 16-byte identity hash.
- * @property {string} channelName - The channel name (as subscribed).
- * @property {Identity} senderIdentity - The sender's Identity (derived from
- *   the RTID prelude public key).
- * @property {Uint8Array} senderPub - The 64-byte sender public key bundle
- *   (32 X25519 ‖ 32 Ed25519) embedded in the prelude.
- * @property {Message} [message] - The decoded LXMF message (`kind: "lxmf"`).
- * @property {Uint8Array} [sourceHash] - LXMF `source_hash`, the sender's
- *   `lxmf.delivery` destination hash (`kind: "lxmf"`).
- * @property {boolean} [signatureValid] - LXMF Ed25519 signature check
- *   (`kind: "lxmf"`).
- * @property {Uint8Array} [payload] - Raw application payload (`kind: "raw"`).
+ * @property {"lxmf"|"raw"} kind
+ * @property {Uint8Array} channelHash
+ * @property {string} channelName
+ * @property {import("@reticulum/core").Identity} senderIdentity
+ * @property {Uint8Array} senderPub
+ * @property {import("@reticulum/lxmf").LXMessage} [message]
+ * @property {Uint8Array} [sourceHash]
+ * @property {boolean} [signatureValid]
+ * @property {Uint8Array} [payload]
  */
 
 /**
- * Builds the msgpack `[bin(16) channel_hash, bin(64) pubkey, bin(64) sig]`
- * subscribe/unsubscribe payload, signing the channel hash with the subscriber
- * identity. Matches the Rust `verify_signed_payload` contract.
- *
- * @param {Identity} identity
- * @param {Uint8Array} channelHash
- * @returns {Promise<[Uint8Array, Uint8Array, Uint8Array]>}
- */
-async function signedChannelPayload(identity, channelHash) {
-  const pubkey = await identity.getPublicKey();
-  const sig = await identity.sign(channelHash);
-  return [channelHash, pubkey, sig];
-}
-
-/**
- * Builds the msgpack `[bin(value), bin(64) pubkey, bin(64) sig]` signed payload
- * for an arbitrary signed value (used by notify register/unregister/clear).
- * The signature is over `value` (the raw command msgpack bytes). Matches the
- * Rust `verify_signed_payload` contract.
- *
- * @param {Identity} identity
- * @param {Uint8Array} value
- * @returns {Promise<[Uint8Array, Uint8Array, Uint8Array]>}
- */
-async function signedValuePayload(identity, value) {
-  const pubkey = await identity.getPublicKey();
-  const sig = await identity.sign(value);
-  return [value, pubkey, sig];
-}
-
-/**
- * Decodes a `/rfed/subscribe` response into `{ ok, stampCost }`.
- *
- * The wire form is `msgpack [bool ok, uint stamp_cost | nil]`; `Some(0)` and
- * `nil` both mean stamping is disabled.
- *
- * @param {any} response
- * @returns {{ ok: boolean, stampCost: number|null }}
- */
-function decodeSubscribeResponse(response) {
-  if (Array.isArray(response)) {
-    return { ok: response[0] === true, stampCost: response[1] ?? null };
-  }
-  // Legacy nodes reply with a bare boolean.
-  return { ok: response === true, stampCost: null };
-}
-
-/**
- * A rfed channel client.
+ * The RFed v3 device client.
  */
 export class RFedClient {
   /**
    * @param {Object} opts
-   * @param {Identity} opts.identity - The subscriber's Identity; owns the
-   *   `rfed.delivery` destination that receives fanout.
-   * @param {any} opts.rns - The Reticulum instance used as the destinations'
-   *   interface layer (its `.transport` routes packets).
+   * @param {import("@reticulum/core").Identity} opts.identity - The device's
+   *   own identity; its `lxmf.delivery` hash is the Device Address (§1).
+   * @param {any} opts.rns - The Reticulum instance.
+   * @param {Object} [opts.config]
    */
   constructor({ identity, rns }) {
     this.identity = identity;
     this.rns = rns;
-    // Split-brain self-check (work doc #37): warn when the provided Reticulum
-    // instance comes from a different physical copy of @reticulum/core.
     warnIfFragmented("RFedClient", CORE_INSTANCE_TOKEN, rns.coreInstanceToken);
 
     /** Cached channel derivations: channel name → derivation entry. */
     this.channels = new Map();
-    /** Cached advertised stamp costs: hex(channelHash) → cost (or null). */
-    this.stampCosts = new Map();
-    /**
-     * Channel names subscribed as raw (non-LXMF). Incoming fanout for these is
-     * decoded via {@link unwrapRawChannelMessage} instead of the LXMF path.
-     * @type {Set<string>}
-     */
+    /** Channels subscribed as raw (non-LXMF); decoded via unwrapRaw. */
     this.rawChannels = new Set();
-
-    /** The inbound `rfed.delivery` destination, once {@link listen} is called. */
-    this.deliveryDest = null;
+    /** The node's announce app_data, once heard: `[name, cost, 3, backup]`. */
+    this.nodeAppData = null;
     /**
-     * Callback invoked for each decoded fanout message.
-     *
-     * @type {((decoded: any) => void)|null}
+     * Callback for each decoded delivery (pushed on the link, §3.4).
+     * @type {((decoded: RFedDecodedMessage) => void)|null}
      */
     this.onMessage = null;
+
+    /** @type {import("@reticulum/core").Link|null} The held link (§3.4). */
+    this.link = null;
+    /** Whether a hello has been answered `true` on this link (§3.2). */
+    this.helloDone = false;
+    /** The node hash this client is connected to. */
+    this.nodeHash = null;
+    /** @type {import("@reticulum/core").Destination|null} */
+    this._outDest = null;
+    /** @type {(() => void)|null} The announce listener detach. */
+    this._announceDetach = null;
   }
 
   /**
    * Resolves (and caches) a channel's derived identity and hashes.
    * @param {string} name
-   * @returns {Promise<{ identity: Identity, channelHash: Uint8Array, deliveryHash: Uint8Array }>}
+   * @returns {Promise<{ identity: import("@reticulum/core").Identity, channelHash: Uint8Array, deliveryHash: Uint8Array }>}
    * @private
    */
   async _channel(name) {
@@ -222,491 +151,418 @@ export class RFedClient {
     return entry;
   }
 
-  /**
-   * Looks up a cached channel derivation by its channel hash (used on the
-   * receive path to find the keys for a fanout payload).
-   * @param {Uint8Array} channelHash
-   * @returns {{ identity: Identity, channelHash: Uint8Array, deliveryHash: Uint8Array, name: string }|null}
-   * @private
-   */
+  /** @param {Uint8Array} channelHash @private */
   _channelByHash(channelHash) {
     for (const [name, entry] of this.channels) {
-      if (toHex(entry.channelHash) === toHex(channelHash)) {
-        return { ...entry, name };
+      if (entry.channelHash.length === channelHash.length) {
+        let eq = true;
+        for (let i = 0; i < channelHash.length; i++) {
+          if (entry.channelHash[i] !== channelHash[i]) {
+            eq = false;
+            break;
+          }
+        }
+        if (eq) return { ...entry, name };
       }
     }
     return null;
   }
 
   /**
-   * Recalls the node's shared identity from any of its destination hashes.
+   * Watches the node's `rfed.link` announce for its app_data — the cost of a
+   * post (§2, §4.2) and whether it takes backup registrations.
+   *
    * @param {Uint8Array} nodeHash
-   * @returns {Promise<Identity>}
    * @private
    */
-  async _nodeIdentity(nodeHash) {
-    const id = await this.rns.transport.recallIdentity(nodeHash);
-    if (!id) {
-      throw new Error(
-        `rfed node identity unknown for ${toHex(nodeHash)}; wait for its announce`,
-      );
-    }
-    return id;
-  }
-
-  /**
-   * Subscribes to a channel on a node and caches the advertised PoW stamp cost.
-   *
-   * Opens a link to the node's `rfed.channel.subscribe` destination, identifies
-   * as the subscriber, and sends `/rfed/subscribe` with the signed channel
-   * hash. Re-subscribing refreshes the cached stamp cost — do this at least once
-   * per session and after any publish rejection.
-   *
-   * @param {Uint8Array} nodeHash - Any `rfed.*` destination hash of the node
-   *   (they all share one identity).
-   * @param {string} channelName
-   * @returns {Promise<{ ok: boolean, stampCost: number|null }>}
-   */
-  async subscribe(nodeHash, channelName) {
-    const { channelHash } = await this._channel(channelName);
-    const nodeIdentity = await this._nodeIdentity(nodeHash);
-
-    const payload = await signedChannelPayload(this.identity, channelHash);
-    const dest = await Destination.OUT(
-      CHANNEL_SUBSCRIBE_NAME,
-      DestType.SINGLE,
-      nodeIdentity,
-      this.rns,
-    );
-    const link = await dest.createLink();
-    // Single-shot exchange: tear the link down when done, success or failure.
-    // An abandoned idle link never expires — the initiator watchdog pings,
-    // the responder pongs, and the pong refreshes `lastInboundTime` — so the
-    // zombie link (key material, maps, 1 Hz watchdog timer) lives forever on
-    // both ends and accumulates one link per call into OOM on busy clients
-    // and nodes. `teardown()` is best-effort (safe on a dead link).
-    try {
-      // Compressed node responses need bz2 on the receiving link (§10.2);
-      // Python peers auto-compress by default. Harmless when absent.
-      link.bz2 = this.rns.compressionProvider || undefined;
-      await link.identify(this.identity);
-      const response = await link.request(SUBSCRIBE_PATH, payload);
-      const decoded = decodeSubscribeResponse(response);
-      if (decoded.ok) {
-        this.stampCosts.set(toHex(channelHash), decoded.stampCost);
+  _watchNodeAnnounce(nodeHash) {
+    this._announceDetach?.();
+    this.nodeAppData = null;
+    const target = toHexLocal(nodeHash);
+    /** @param {Uint8Array|undefined} [appData] @returns {boolean} */
+    const applyAppData = (appData) => {
+      if (!appData) return false;
+      try {
+        const decoded = MicroMsgPack.decode(appData);
+        if (Array.isArray(decoded) && decoded[2] === PROTOCOL_VERSION) {
+          this.nodeAppData = decoded;
+          return true;
+        }
+      } catch {
+        // Not a v3 announce: a node of this standard uses only nodes that
+        // announce 3 (§11.1).
       }
-      return decoded;
-    } finally {
-      await link.teardown();
-    }
-  }
-
-  /**
-   * Removes a subscription. Same payload shape as {@link subscribe}.
-   *
-   * @param {Uint8Array} nodeHash
-   * @param {string} channelName
-   * @returns {Promise<{ ok: boolean }>}
-   */
-  async unsubscribe(nodeHash, channelName) {
-    const { channelHash } = await this._channel(channelName);
-    const nodeIdentity = await this._nodeIdentity(nodeHash);
-
-    const payload = await signedChannelPayload(this.identity, channelHash);
-    const dest = await Destination.OUT(
-      CHANNEL_UNSUBSCRIBE_NAME,
-      DestType.SINGLE,
-      nodeIdentity,
-      this.rns,
+      return false;
+    };
+    // The announce the client is connecting to may already be in the cache.
+    this.rns.transport
+      .recallAnnounceAppData?.(nodeHash)
+      .then((/** @type {Uint8Array|null} */ appData) =>
+        applyAppData(appData ?? undefined),
+      )
+      .catch(() => {});
+    const listener = (/** @type {any} */ detail) => {
+      if (toHexLocal(detail.destinationHash) !== target) return;
+      applyAppData(detail.appData);
+    };
+    this._announceDetach = this.rns.transport.onAnnounce(
+      "rfed",
+      "link",
+      listener,
     );
-    const link = await dest.createLink();
-    // Single-shot exchange: tear the link down when done (see subscribe).
-    try {
-      link.bz2 = this.rns.compressionProvider || undefined;
-      await link.identify(this.identity);
-      const response = await link.request(UNSUBSCRIBE_PATH, payload);
-      // Clear any raw-channel marking so a later subscribe (lxmf or raw) starts
-      // from a clean decode routing state.
-      this.rawChannels.delete(channelName);
-      return {
-        ok: Array.isArray(response) ? response[0] === true : response === true,
-      };
-    } finally {
-      await link.teardown();
-    }
   }
 
   /**
-   * Subscribes to a channel that carries raw (non-LXMF) payloads and marks it
-   * locally so incoming fanout is decoded via {@link unwrapRawChannelMessage}
-   * instead of the LXMF path.
+   * The node's announced stamp cost (§2, §4.2), or `null` when not yet heard
+   * or the node asks none.
    *
-   * The wire protocol is identical to {@link subscribe} — the node never
-   * inspects the `inner_blob` (SPEC §3: it is treated opaquely); only this
-   * client's local decode behaviour changes. Use this for channels whose
-   * senders publish with {@link publishRaw} (or any RFed-compatible raw
-   * wrapper) — e.g. self-describing, self-signed application payloads that
-   * do not need LXMF framing.
-   *
-   * @param {Uint8Array} nodeHash
-   * @param {string} channelName
-   * @returns {Promise<{ ok: boolean, stampCost: number|null }>}
+   * @returns {number|null}
    */
-  async subscribeRaw(nodeHash, channelName) {
-    const result = await this.subscribe(nodeHash, channelName);
-    if (result.ok) this.rawChannels.add(channelName);
-    return result;
+  stampCost() {
+    if (!this.nodeAppData) return null;
+    const cost = this.nodeAppData[1];
+    return typeof cost === "number" ? cost : null;
+  }
+
+  /** Whether the node takes backup registrations (§2, §7.1). */
+  nodeBackup() {
+    return this.nodeAppData ? this.nodeAppData[3] === true : null;
   }
 
   /**
-   * Publishes a message to a channel (fire-and-forget SEND).
+   * Opens the link to the node's `rfed.link` (§3.1): LINKREQUEST, proof,
+   * identify. Registers the delivery handlers the node's pushes arrive on
+   * (§3.3). Does not send the hello — call {@link hello}.
    *
-   * Wraps the LXMF message with the Phase-0 codec using the cached stamp cost
-   * (from the last {@link subscribe}) and sends it as an encrypted DATA packet
-   * to the node's `rfed.channel.publish` destination. If no stamp cost is
-   * cached, the message is sent without a stamp.
-   *
-   * **MTU limit:** The publish endpoint is fire-and-forget and does not use
-   * links. Payloads must fit within the network MTU (typically ~500 bytes after
-   * header and encryption overhead). Oversized payloads will be dropped by the
-   * node. For larger transfers, use a direct link outside of RFed.
-   *
-   * SEND is fire-and-forget — there is no acceptance response. Call
-   * {@link subscribe} again to refresh the stamp cost if publishes seem to be
-   * dropped (the node silently rejects under-stamped blobs).
-   *
-   * @param {Uint8Array} nodeHash
-   * @param {string} channelName
-   * @param {Message} lxmMessage
+   * @param {Uint8Array} nodeHash - The node's `rfed.link` destination hash.
    * @returns {Promise<void>}
    */
-  async publish(nodeHash, channelName, lxmMessage) {
+  async connect(nodeHash) {
+    if (this.link && this.link.status === LinkStatus.ACTIVE) return;
+    this.nodeHash = nodeHash;
+    this._watchNodeAnnounce(nodeHash);
+    // A device connects after hearing the announce; when the announce is in
+    // flight, wait for it (the real Transport's recall-or-solicit).
+    const identity =
+      (await this.rns.transport.recallOrSolicitIdentity?.(nodeHash)) ??
+      (await this.rns.transport.recallIdentity(nodeHash));
+    if (!identity) {
+      throw new Error(
+        `rfed node identity unknown for ${toHexLocal(nodeHash)}; wait for its announce`,
+      );
+    }
+    const dest = await Destination.OUT(
+      NODE_LINK_NAME,
+      DestType.SINGLE,
+      identity,
+      this.rns,
+    );
+    this._outDest = dest;
+    // The node's pushes (/channel/delivery, later /lxmf/delivery) arrive on
+    // this link and dispatch against this destination's handlers (§3.3).
+    await dest.registerRequestHandler(PATH_CHANNEL_DELIVERY, {
+      responseGenerator: async (_path, data) => this._handleDeliveryPush(data),
+    });
+    const link = await dest.createLink();
+    // §3.1: the device identifies with Reticulum's link identify, using the
+    // identity its Device Address is made from.
+    await link.identify(this.identity);
+    link.addEventListener("close", () => {
+      this.link = null;
+      this.helloDone = false;
+    });
+    this.link = link;
+  }
+
+  /**
+   * Sends the hello (§3.2) and decodes the answer. The device sends nothing
+   * else until the hello is answered.
+   *
+   * @param {Object} [opts]
+   * @param {boolean} [opts.active] - `true` asks the node to serve the
+   *   device; `false` to keep its registration silent (the backup
+   *   registration, §7.1).
+   * @param {number|null} [opts.since] - Seconds, given with the hello that
+   *   activates a backup registration (§7.3); `nil` at any other time.
+   * @returns {Promise<HelloAnswer>}
+   */
+  async hello({ active = true, since = null } = {}) {
+    if (!this.link) throw new Error("connect() first");
+    const answer = await this.link.request(PATH_HELLO, [active, since]);
+    const decoded = this._decodeHello(answer);
+    this.helloDone = true;
+    return decoded;
+  }
+
+  /**
+   * @param {any} answer
+   * @returns {HelloAnswer}
+   * @private
+   */
+  _decodeHello(answer) {
+    if (!Array.isArray(answer) || answer.length !== 7 || answer[0] !== true) {
+      const reason = Array.isArray(answer) ? answer[1] : String(answer);
+      throw new Error(`hello refused: ${reason}`);
+    }
+    return {
+      channels: answer[1] ?? [],
+      distros: answer[2] ?? [],
+      relays: answer[3] ?? [],
+      waiting: answer[4] ?? [],
+      lxmfHeld: answer[5] ?? 0,
+      vipCost: answer[6] ?? null,
+    };
+  }
+
+  /**
+   * `/channel/subscribe` (§4.1): makes this device a subscriber of the
+   * channel at the node, or changes its wake flag.
+   *
+   * @param {string} channelName
+   * @param {boolean} [wake] - Wake me for a post I could not be given live
+   *   (§6.1). Only for devices with relays registered (§6.1).
+   * @returns {Promise<boolean>}
+   */
+  async subscribe(channelName, wake = false) {
+    const { channelHash } = await this._channel(channelName);
+    if (!this.link) throw new Error("connect() first");
+    const answer = await this.link.request(PATH_CHANNEL_SUBSCRIBE, [
+      channelHash,
+      wake,
+    ]);
+    if (!Array.isArray(answer) || answer[0] !== true) {
+      throw new Error(`subscribe refused: ${answer?.[1] ?? String(answer)}`);
+    }
+    return true;
+  }
+
+  /**
+   * `/channel/unsubscribe` (§4.1).
+   *
+   * @param {string} channelName
+   * @returns {Promise<boolean>}
+   */
+  async unsubscribe(channelName) {
+    if (!this.link) throw new Error("connect() first");
+    const { channelHash } = await this._channel(channelName);
+    const answer = await this.link.request(
+      PATH_CHANNEL_UNSUBSCRIBE,
+      channelHash,
+    );
+    if (!Array.isArray(answer) || answer[0] !== true) {
+      throw new Error(`unsubscribe refused: ${answer?.[1] ?? String(answer)}`);
+    }
+    this.rawChannels.delete(channelName);
+    return true;
+  }
+
+  /**
+   * Marks a channel raw (non-LXMF): incoming deliveries decode via the raw
+   * path (the wire protocol is identical — posts are opaque to the node).
+   *
+   * @param {string} channelName
+   * @returns {Promise<boolean>}
+   */
+  async subscribeRaw(channelName, wake = false) {
+    const ok = await this.subscribe(channelName, wake);
+    if (ok) this.rawChannels.add(channelName);
+    return ok;
+  }
+
+  /**
+   * `/channel/publish` (§4.2): posts to a channel over the link.
+   *
+   * The device takes `cost` from the newest announce of the node it has heard
+   * (§4.2), and stamps at it when the announced cost less its flexibility is
+   * above 0. A missing stamp is worth 0 (§4.2).
+   *
+   * @param {string} channelName
+   * @param {import("@reticulum/lxmf").LXMessage} lxmMessage - The LXMF
+   *   message to wrap (the RTID codec is client-side framing, unchanged).
+   * @param {Object} [opts]
+   * @param {Uint8Array|null} [opts.stamp] - A prepared stamp; generated from
+   *   the announced cost when omitted and needed.
+   * @returns {Promise<boolean>}
+   */
+  async publish(channelName, lxmMessage, opts = {}) {
     const channel = await this._channel(channelName);
     const senderDeliveryHash = await deliveryHashFor(this.identity);
-
-    const stampCost = this.stampCosts.get(toHex(channel.channelHash)) ?? null;
-    const { rfedPayload } = await wrapChannelMessage({
+    // The RTID codec is client-side framing; the post is the EC-encrypted
+    // content alone (posts are opaque `bin` to the node, §4.2).
+    const { innerBlob } = await wrapChannelMessage({
       channelIdentity: channel.identity,
       senderIdentity: this.identity,
       senderLxmDeliveryHash: senderDeliveryHash,
       lxmMessage,
-      stampCost,
     });
-    await this._sendPublish(nodeHash, rfedPayload);
+    return this._publishPost(channel, innerBlob, opts);
   }
 
   /**
-   * Publishes a raw (non-LXMF) payload to a channel (fire-and-forget SEND).
+   * Publishes raw (non-LXMF) bytes to a channel — the RTID prelude carries
+   * the sender key; no LXMF envelope (§11.1.1 in dacar's terms).
    *
-   * Wraps the payload with the RTID prelude (magic + sender public key) and
-   * EC-encrypts it to the channel identity — no LXMF serialisation. Use this
-   * for self-describing, self-authenticating payloads (e.g. a Dacar delta)
-   * that do not need LXMF framing and benefit from the saved MTU. Receivers
-   * must decode with {@link unwrapRawChannelMessage}, i.e. they subscribed
-   * via {@link subscribeRaw}.
-   *
-   * The cached stamp cost (from the last {@link subscribe}) is honoured. See
-   * {@link publish} for the MTU and fire-and-forget caveats.
-   *
-   * @param {Uint8Array} nodeHash
    * @param {string} channelName
    * @param {Uint8Array} payload - Raw application payload.
-   * @returns {Promise<void>}
+   * @param {Object} [opts]
+   * @param {Uint8Array|null} [opts.stamp]
+   * @returns {Promise<boolean>}
    */
-  async publishRaw(nodeHash, channelName, payload) {
+  async publishRaw(channelName, payload, opts = {}) {
+    if (!this.link) throw new Error("connect() and hello() first");
     const channel = await this._channel(channelName);
-    const stampCost = this.stampCosts.get(toHex(channel.channelHash)) ?? null;
-    const { rfedPayload } = await wrapRawChannelMessage({
+    const { innerBlob } = await wrapRawChannelMessage({
       channelIdentity: channel.identity,
       senderIdentity: this.identity,
       payload,
-      stampCost,
     });
-    await this._sendPublish(nodeHash, rfedPayload);
+    return this._publishPost(channel, innerBlob, opts);
   }
 
   /**
-   * Sends a prepared rfed SEND payload to the node's `rfed.channel.publish`
-   * destination. Shared by {@link publish} and {@link publishRaw}.
+   * Sends one already-framed post with its stamp (§4.2): the post is the
+   * content; the stamp is made and checked with LXMF's own stamper over
+   * `channel (16) followed by post`.
    *
-   * Payloads up to PUBLISH_DATA_MAX go out as a single fire-and-forget DATA
-   * packet. Anything larger would be fragmented into packets the node drops,
-   * so it is instead sent as a Resource over a link to the publish
-   * destination — the node ingests both paths identically. This mirrors the
-   * reference: a DATA-only publish endpoint silently loses any publish
-   * larger than the single-packet DATA MDU.
-   *
-   * @param {Uint8Array} nodeHash
-   * @param {Uint8Array} rfedPayload
-   * @returns {Promise<void>}
+   * @param {{ channelHash: Uint8Array }} channel
+   * @param {Uint8Array} post
+   * @param {Object} [opts]
+   * @param {Uint8Array|null} [opts.stamp]
+   * @returns {Promise<boolean>}
    * @private
    */
-  async _sendPublish(nodeHash, rfedPayload) {
-    const nodeIdentity = await this._nodeIdentity(nodeHash);
-    const dest = await Destination.OUT(
-      CHANNEL_PUBLISH_NAME,
-      DestType.SINGLE,
-      nodeIdentity,
-      this.rns,
-    );
-    if (rfedPayload.length > PUBLISH_DATA_MAX) {
-      const link = await dest.createLink();
-      // Single-shot exchange: tear the link down when done (see subscribe).
-      try {
-        // Keep the compressor on the link too so any inbound Resource on it
-        // (e.g. an error response) can be assembled (§10.2).
-        link.bz2 = this.rns.compressionProvider || undefined;
-        const resource = new Resource({
-          data: rfedPayload,
-          link,
-          bz2: this.rns.compressionProvider || undefined,
-        });
-        await resource.advertise();
-        // advertise() only sends the advertisement; the node pulls the payload
-        // via RESOURCE_REQ. Wait for the transfer to COMPLETE before reporting
-        // success — otherwise the message may never be stored.
-        await resource.whenComplete();
-      } finally {
-        await link.teardown();
+  async _publishPost(channel, post, opts = {}) {
+    if (!this.link || !this.helloDone) throw new Error("hello() first");
+    let stamp = opts.stamp;
+    if (stamp === undefined) {
+      // Auto-stamp: the device stamps at the announced cost (§4.2).
+      const cost = this.stampCost();
+      if (cost !== null && cost > 0) {
+        stamp = (
+          await generateChannelStamp(channel.channelHash, post, cost)
+        )[0];
+      } else {
+        stamp = null;
       }
-      return;
     }
-    const packet = new Packet({
-      packetType: PacketType.DATA,
-      contextFlag: true,
-      contextByte: ContextType.NONE,
-      destinationType: DestType.SINGLE,
-      destinationHash: /** @type {Uint8Array} */ (dest.destinationHash),
-      payload: rfedPayload,
-    });
-    await dest.send(packet);
+    const answer = await this.link.request(PATH_CHANNEL_PUBLISH, [
+      channel.channelHash,
+      post,
+      stamp,
+    ]);
+    if (!Array.isArray(answer) || answer[0] !== true) {
+      const reason = answer?.[1] ?? String(answer);
+      if (reason === REFUSAL_STAMP_INVALID) {
+        // The cost may have changed: ask the network for the announce
+        // (§4.2). The next stamp is made from the newer cost.
+        await this.rns.transport.requestPath?.(this.nodeHash);
+      }
+      throw new Error(`publish refused: ${reason}`);
+    }
+    return true;
   }
 
   /**
-   * Pulls one page of pending blobs for a channel from the node's deferred
-   * queue (user-initiated paging).
+   * `/channel/pull` (§4.4, §3.5): one page of this device's queued posts for
+   * a channel. Repeat while `more` is true.
    *
-   * Opens an identified link to `rfed.channel.pull` and sends `/rfed/pull` with
-   * the channel hash. The response is `[[[channel_hash, blob], …],
-   * more_pending]`; repeat while `morePending` is true to drain the queue.
-   *
-   * A numeric response is a peer error code: `0xF0` ERROR_NO_IDENTITY
-   * (the node could not authenticate the link — the identify raced the
-   * request), `0xF4` ERROR_INVALID_DATA. Throws so the caller can
-   * re-identify on a fresh link instead of mistaking the refusal for an
-   * empty queue.
-   *
-   * @param {Uint8Array} nodeHash
    * @param {string} channelName
-   * @returns {Promise<{ items: Array<{ channelHash: Uint8Array, blob: Uint8Array }>, morePending: boolean }>}
-   * @throws {Error} When the node answers with a pull error code.
+   * @returns {Promise<{ posts: Uint8Array[], more: boolean }>}
    */
-  async pull(nodeHash, channelName) {
+  async pull(channelName) {
+    if (!this.link || !this.helloDone) throw new Error("hello() first");
     const { channelHash } = await this._channel(channelName);
-    const nodeIdentity = await this._nodeIdentity(nodeHash);
-
-    const dest = await Destination.OUT(
-      CHANNEL_PULL_NAME,
-      DestType.SINGLE,
-      nodeIdentity,
-      this.rns,
-    );
-    const link = await dest.createLink();
-    // Single-shot exchange: tear the link down when done (see subscribe).
-    try {
-      link.bz2 = this.rns.compressionProvider || undefined;
-      await link.identify(this.identity);
-      const response = await link.request(PULL_PATH, channelHash);
-
-      if (typeof response === "number" && response >= 0xf0) {
-        throw new Error(`rfed pull error code 0x${response.toString(16)}`);
-      }
-      if (!Array.isArray(response) || response.length < 2) {
-        return { items: [], morePending: false };
-      }
-      /** @type {any[]} */
-      const pairs = response[0];
-      const morePending = response[1] === true;
-      const items = (Array.isArray(pairs) ? pairs : []).map(
-        /** @param {any} pair */ (pair) => ({
-          channelHash: pair[0],
-          blob: pair[1],
-        }),
-      );
-      return { items, morePending };
-    } finally {
-      await link.teardown();
+    const answer = await this.link.request(PATH_CHANNEL_PULL, channelHash);
+    if (!Array.isArray(answer) || answer[0] !== true) {
+      throw new Error(`pull refused: ${answer?.[1] ?? String(answer)}`);
     }
+    return { posts: answer[1] ?? [], more: answer[2] === true };
   }
 
   /**
-   * Registers a notify relay for wake-ups (SPEC §9.1). When a blob is deferred
-   * for this subscriber on the given channel (or globally if `channelName` is
-   * omitted), the node sends a §9.3 wake packet to the relay.
+   * Pulls and decodes every queued post of a channel, until the queue is
+   * empty.
    *
-   * `relayHash` is the 32-char lowercase hex destination hash of the relay's
-   * `rfed.notify` destination.
-   *
-   * @param {Uint8Array} nodeHash
-   * @param {string} relayHash
-   * @param {string} [channelName] - Optional channel scope; omit for LXMF/global.
-   * @returns {Promise<boolean>} `true` if the node accepted the registration.
+   * @param {string} channelName
+   * @returns {Promise<number>} Posts decoded.
    */
-  async registerNotify(nodeHash, relayHash, channelName) {
-    return this._notifyCommand(
-      nodeHash,
-      "register",
-      relayHash,
-      channelName,
-      NOTIFY_REGISTER_PATH,
-      NOTIFY_REGISTER_NAME,
-    );
-  }
-
-  /**
-   * Removes a specific notify relay registration (SPEC §9.1).
-   *
-   * @param {Uint8Array} nodeHash
-   * @param {string} relayHash
-   * @param {string} [channelName]
-   * @returns {Promise<boolean>}
-   */
-  async unregisterNotify(nodeHash, relayHash, channelName) {
-    return this._notifyCommand(
-      nodeHash,
-      "unregister",
-      relayHash,
-      channelName,
-      NOTIFY_UNREGISTER_PATH,
-      NOTIFY_UNREGISTER_NAME,
-    );
-  }
-
-  /**
-   * Removes ALL notify relay registrations for this subscriber (every channel
-   * + LXMF). Served on the legacy `rfed.notify` destination (SPEC §9.1).
-   *
-   * @param {Uint8Array} nodeHash
-   * @returns {Promise<boolean>}
-   */
-  async clearNotify(nodeHash) {
-    const nodeIdentity = await this._nodeIdentity(nodeHash);
-    // Clear carries no relay/channel — an empty signed value.
-    const value = new Uint8Array(0);
-    const payload = await signedValuePayload(this.identity, value);
-    const dest = await Destination.OUT(
-      NOTIFY_LEGACY_NAME,
-      DestType.SINGLE,
-      nodeIdentity,
-      this.rns,
-    );
-    const link = await dest.createLink();
-    // Single-shot exchange: tear the link down when done (see subscribe).
-    try {
-      link.bz2 = this.rns.compressionProvider || undefined;
-      await link.identify(this.identity);
-      const response = await link.request(NOTIFY_CLEAR_PATH, payload);
-      return response === true;
-    } finally {
-      await link.teardown();
+  async pullAll(channelName) {
+    let total = 0;
+    for (;;) {
+      const page = await this.pull(channelName);
+      for (const post of page.posts) {
+        await this._decodePost(channelName, post);
+        total++;
+      }
+      if (!page.more) break;
     }
+    return total;
   }
 
   /**
-   * Shared register/unregister driver: builds the modern
-   * `[op, relay_hex, channel_hash_bin|null]` command, signs it, and sends it.
+   * `/forget` (§3.6): ends everything this device has registered at the
+   * node, at once. Nothing that waits is deleted.
    *
-   * @param {Uint8Array} nodeHash
-   * @param {"register"|"unregister"} op
-   * @param {string} relayHash
-   * @param {string|undefined} channelName
-   * @param {string} path
-   * @param {string} destName
    * @returns {Promise<boolean>}
+   */
+  async forget() {
+    if (!this.link) throw new Error("connect() first");
+    const answer = await this.link.request(PATH_FORGET, null);
+    this.helloDone = false;
+    if (!Array.isArray(answer) || answer[0] !== true) {
+      throw new Error(`forget refused: ${answer?.[1] ?? String(answer)}`);
+    }
+    return true;
+  }
+
+  /**
+   * A push the node sent on the held link (§3.4, §3.3). The device's `[true]`
+   * is the proof of delivery.
+   *
+   * @param {any} data - `[bin(16) channel, bin post]`
+   * @returns {Promise<any>}
    * @private
    */
-  async _notifyCommand(nodeHash, op, relayHash, channelName, path, destName) {
-    const nodeIdentity = await this._nodeIdentity(nodeHash);
-    const channelHash =
-      channelName !== undefined
-        ? (await this._channel(channelName)).channelHash
-        : null;
-    const command = [op, relayHash, channelHash];
-    const value = MicroMsgPack.encode(command);
-    const payload = await signedValuePayload(this.identity, value);
-    const dest = await Destination.OUT(
-      destName,
-      DestType.SINGLE,
-      nodeIdentity,
-      this.rns,
-    );
-    const link = await dest.createLink();
-    // Single-shot exchange: tear the link down when done (see subscribe).
+  async _handleDeliveryPush(data) {
+    if (!Array.isArray(data) || data.length !== 2) {
+      return [false, "invalid"];
+    }
+    const [channelHash, post] = data;
+    if (
+      !(channelHash instanceof Uint8Array) ||
+      channelHash.length !== HASH_LENGTH ||
+      !(post instanceof Uint8Array)
+    ) {
+      return [false, "invalid"];
+    }
     try {
-      link.bz2 = this.rns.compressionProvider || undefined;
-      await link.identify(this.identity);
-      const response = await link.request(path, payload);
-      return response === true;
-    } finally {
-      await link.teardown();
+      const channel = this._channelByHash(channelHash);
+      if (!channel) {
+        // A channel we are not subscribed to (an entry left from a
+        // subscription that ended, §3.2). Keep nothing.
+        return [false, "failed"];
+      }
+      await this._decodePost(channel.name, post);
+      return [true];
+    } catch {
+      return [false, "failed"];
     }
   }
 
   /**
-   * Starts listening for live fanout deliveries on the local `rfed.delivery`
-   * destination and announces it so the node can route to it.
+   * Decodes one post with the channel's codec and hands it to `onMessage`.
    *
-   * Each incoming fanout payload `[ channel_hash ‖ inner_blob ]` is matched to
-   * a subscribed channel and EC-decrypted. Channels subscribed via
-   * {@link subscribeRaw} yield a `"raw"` decode (arbitrary payload); all others
-   * yield an `"lxmf"` decode (a verified {@link Message}). The `kind` field on
-   * the decoded object discriminates the two.
-   *
-   * @param {(decoded: RFedDecodedMessage) => void} onMessage
-   * @returns {Promise<Uint8Array>} the `rfed.delivery` destination hash.
-   */
-  async listen(onMessage) {
-    this.onMessage = onMessage;
-    if (!this.deliveryDest) {
-      const dest = await Destination.IN(
-        DELIVERY_NAME,
-        DestType.SINGLE,
-        this.identity,
-        this.rns,
-      );
-      // Register the inbound destination with the transport so fanout packets
-      // routed to its hash are delivered here. Mirrors LXMRouter.init.
-      this.rns.transport.bindLocalDestination(dest);
-      dest.addEventListener("data", (/** @type {any} */ event) => {
-        this._handleDelivery(event.detail.plaintext).catch(() => {
-          // A foreign/unparsable fanout packet is dropped, not fatal.
-        });
-      });
-      this.deliveryDest = dest;
-    }
-    await this.deliveryDest.announce();
-    return /** @type {Uint8Array} */ (this.deliveryDest.destinationHash);
-  }
-
-  /**
-   * Splits and decodes a fanout delivery plaintext.
-   *
-   * Channels registered as raw (via {@link subscribeRaw}) are decoded with
-   * {@link unwrapRawChannelMessage}; all others use the LXMF path. The decoded
-   * object carries a `kind` discriminator (`"lxmf"` or `"raw"`) so the
-   * `onMessage` callback can switch on content type.
-   *
-   * @param {Uint8Array} plaintext
+   * @param {string} channelName
+   * @param {Uint8Array} post
    * @private
    */
-  async _handleDelivery(plaintext) {
-    const { channelHash, innerBlob } = parseFanoutPayload(plaintext);
-    const channel = this._channelByHash(channelHash);
-    if (!channel) return; // not subscribed to this channel
-
-    if (this.rawChannels.has(channel.name)) {
+  async _decodePost(channelName, post) {
+    const channel = this.channels.get(channelName);
+    if (!channel) return;
+    const channelHash = channel.channelHash;
+    if (this.rawChannels.has(channelName)) {
       const decoded = await unwrapRawChannelMessage({
-        innerBlob,
+        innerBlob: post,
         channelIdentity: channel.identity,
       });
       this.onMessage?.({
@@ -715,13 +571,12 @@ export class RFedClient {
         senderPub: decoded.senderPub,
         senderIdentity: decoded.senderIdentity,
         channelHash,
-        channelName: channel.name,
+        channelName,
       });
       return;
     }
-
     const decoded = await unwrapChannelMessage({
-      innerBlob,
+      innerBlob: post,
       channelIdentity: channel.identity,
       channelDeliveryHash: channel.deliveryHash,
       rns: this.rns,
@@ -730,7 +585,27 @@ export class RFedClient {
       kind: "lxmf",
       ...decoded,
       channelHash,
-      channelName: channel.name,
+      channelName,
     });
   }
+
+  /** Closes the link. A device whose registration has nothing in it ends at the node (§3.6, §10). */
+  async close() {
+    this._announceDetach?.();
+    this._announceDetach = null;
+    this.helloDone = false;
+    if (this.link) {
+      await this.link.teardown().catch(() => {});
+      this.link = null;
+      this.helloDone = false;
+    }
+  }
+}
+
+/** Local hex helper (core's toHex, kept in one place here).
+ * @param {Uint8Array} bytes @returns {string} */
+function toHexLocal(bytes) {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }

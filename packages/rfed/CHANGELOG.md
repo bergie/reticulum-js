@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Unreleased]
+### Changed
+- **Port to the RFed standard, version 3** (`../RFed/spec/RFed.md` — the standard of the new-version node; work doc #53). Phase 1 covers §2, §3, §4 and §10: one `rfed.link` destination per node with the §2 announce app_data `[name, cost|nil, version 3, backup]`; a hello-gated link session (§3.1–3.2: `no_identity`/`no_hello` refusals, one caller per link, the six-list hello answer, live-delivery link takeover); channels end to end (§4: subscribe with the wake flag, publish with a stamp made and kept under a derived id `first-16-bytes(SHA-256(channel ‖ post))`, the Channel Fanout, pull pages that ride Resources and leave the queue only when proven); Forget me (§3.6); and the §10 limits and expiry (30-day hello-renewed subscriptions, 7-day queue entries, 256/1024-tier queues, 1,000,000-byte posts, 180-day id memory outside the storage limit). The stamp validity semantics now follow §4.2 (`value >= cost - flexibility`, a missing stamp worth 0) and the default tier asks no stamp until the operator sets a cost (item 15).
+- **Removed the v1 wire surface.** The split destinations (`rfed.channel.*`, `rfed.notify*`, `rfed.node`), the `rfed.delivery` inbox and presence-TTL fanout, `/rfed/offer`+`/rfed/get` manifest polling (`FedSync`, `sync.js`), node-arranged backup failover (`/rfed/backup/push`, `primaryNode`/`secondaryNodes`/`ownerOfflineSecs`), the notify registry (`NotifyRegistry`), the `BlobStore` (random ids, stamp-stripped) and the pull error codes `0xF0`/`0xF4` are gone. `RFedClient` is now the v3 device side: one link, identify, `/hello`, subscribe/publish/pull/forget. Distros (§5), wakes (§6), backup (§7), the LXMF propagation node (§8), node peer sync (§9) and the §11 transition follow in later phases; until then a silent hello is refused `no_backup` and the wake flag is recorded but not acted on.
+- `@reticulum/core`: `TransportCore.recallAnnounceAppData(destinationHash)` recalls the app_data of the last-heard announce — the documented way to read the §2 announce metadata a device needs (stamp cost, protocol version, backup flag).
 
 ## [0.10.2] - 2026-11-24
 

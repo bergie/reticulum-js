@@ -1,8 +1,11 @@
 /**
  * @module @reticulum/rfed
- * @description rfed (Reticulum Federation)
+ * @description rfed — the RFed standard (version 3) for reticulum-js.
  *
- * Wire-compatible with the Rust `rfed` reference (protocol version 1).
+ * Wire-compatible with the upstream Python node (`RFed/python/`, the
+ * canonical reference): one `rfed.link` address per node, a hello-gated link
+ * session (§3), channels (§4), Distros (§5), wakes (§6), backup (§7) and
+ * node peer sync (§9). Phase 1 of the port covers §2, §3, §4 and §10.
  *
  * Depends on `@reticulum/lxmf` (message format, stamps) and
  * `@reticulum/core` (RNS stack). For the leanest possible graph, import a
@@ -13,37 +16,24 @@
 /* @ts-self-types="../types/src/index.d.ts" */
 
 export {
-  parseFanoutPayload,
-  parseSendPayload,
   unwrapChannelMessage,
   unwrapRawChannelMessage,
   wrapChannelMessage,
   wrapRawChannelMessage,
 } from "./blob.js";
-export { BlobStore } from "./blob_store.js";
 export { channelPath, deliveryHashFor, deriveChannel } from "./channel.js";
 export { RFedClient } from "./client.js";
-/** rfed protocol constants (magic, version, opcodes, …). */
+/** rfed protocol constants (destination names, paths, limits, expiry, …). */
 export * as RFedConstants from "./constants.js";
 export { DeferredQueue } from "./deferred_queue.js";
-export { FedSync } from "./fed_sync.js";
+export { ItemStore } from "./item_store.js";
+export { LinkSessions } from "./link_sessions.js";
 export { RFedNode } from "./node.js";
 export {
-  encodeWakePayload,
-  NotifyRegistry,
-  parseNotifyCommand,
-  validateRelayHash,
-} from "./notify.js";
-export {
+  channelStampValue,
   channelStampWorkblock,
   generateChannelStamp,
   STAMP_SIZE as RFED_STAMP_SIZE,
   validateChannelStamp,
 } from "./stamp.js";
 export { SubscriptionTable } from "./subscription.js";
-export {
-  decodeBlobStream,
-  encodeBlobStream,
-  fullManifest,
-  gapFromPeer,
-} from "./sync.js";

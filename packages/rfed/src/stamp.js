@@ -29,6 +29,7 @@ import { concatBytes, Identity } from "@reticulum/core";
 import {
   generateStamp as lxmfGenerateStamp,
   stampValid as lxmfStampValid,
+  stampValue as lxmfStampValue,
   stampWorkblock as lxmfStampWorkblock,
 } from "@reticulum/core/src/utils/stamper.js";
 import { STAMP_EXPAND_ROUNDS, STAMP_SIZE } from "./constants.js";
@@ -97,4 +98,19 @@ export async function validateChannelStamp(
   if (stamp.length < STAMP_SIZE) return false;
   const { workblock } = await channelStampWorkblock(channelHash, innerBlob);
   return lxmfStampValid(stamp, stampCost, workblock);
+}
+
+/**
+ * Computes what a channel PoW stamp is worth (leading zero bits of
+ * SHA-256(workblock ‖ stamp)) — the `value` a node records with the post
+ * (§4.2) and tells its peers in the sync offer (§9.2).
+ *
+ * @param {Uint8Array} channelHash - 16-byte channel identity hash.
+ * @param {Uint8Array} post - The post bytes (the stamp material's tail).
+ * @param {Uint8Array} stamp - 32-byte stamp.
+ * @returns {Promise<number>}
+ */
+export async function channelStampValue(channelHash, post, stamp) {
+  const { workblock } = await channelStampWorkblock(channelHash, post);
+  return lxmfStampValue(workblock, stamp);
 }

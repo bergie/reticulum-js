@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+### Added
+- `TransportCore.recallAnnounceAppData(destinationHash)` recalls the app_data of the last-heard announce for a destination (or `null`) — the documented path for protocol code that reads announce metadata, such as the RFed §2 announce app_data a device needs (stamp cost, protocol version, backup flag).
 ### Fixed
 - The responder now clamps an incoming LINKREQUEST's signalled MTU to what its receiving interface can actually carry, matching the Python `Transport.inbound` branch for link requests to local destinations: the trailer is rewritten to the interface `hwMtu` when that is below the proposal, and stripped entirely (from payload and raw, as upstream's relay branch does) when the interface reports no hardware MTU — the link then falls back to the protocol MTU (500) on both ends. Previously the JS responder adopted any signalled MTU as-is, so a remote proposing an MTU larger than the local interface could carry established links that drop oversized link traffic. `Link.accept` now reads the MTU/mode through the new Python-parity statics (`Link.mtuFromLrPacket`/`Link.modeFromLrPacket`), and `Link.clampLrMtu` is applied by `TransportCore._routeIncomingPacket` before the destination sees the request (the JS node is leaf-only, so the reference's onward-relay clamp has no equivalent to port).
 ### Changed

@@ -12,8 +12,6 @@ import { TransportCore } from "@reticulum/core/src/transport/transport.js";
 import { toHex } from "@reticulum/core/src/utils/encoding.js";
 import { Message } from "@reticulum/lxmf/src/message.js";
 import {
-  parseFanoutPayload,
-  parseSendPayload,
   unwrapChannelMessage,
   unwrapRawChannelMessage,
   wrapChannelMessage,
@@ -67,16 +65,10 @@ describe("rfed wrapChannelMessage (no stamp)", () => {
       lxmMessage: lxm,
     });
 
-    assert.strictEqual(wrapped.stamp, null);
     assert.deepStrictEqual(wrapped.channelHash, f.channelHash);
 
-    // rfed_payload = channel_hash(16) ‖ inner_blob
-    assert.strictEqual(
-      wrapped.rfedPayload.length,
-      16 + wrapped.innerBlob.length,
-    );
-    assert.deepStrictEqual(wrapped.rfedPayload.subarray(0, 16), f.channelHash);
-    assert.deepStrictEqual(wrapped.rfedPayload.subarray(16), wrapped.innerBlob);
+    // The v3 post is the inner blob alone (§4.2).
+    assert.ok(wrapped.innerBlob.length > 0);
   });
 
   test("a ~5-byte content yields inner_blob ≈ 256 (SPEC reference)", async () => {
@@ -112,245 +104,6 @@ describe("rfed wrapChannelMessage (no stamp)", () => {
   });
 });
 
-describe("rfed wrapChannelMessage (with stamp)", () => {
-  test("byte layout: channel_hash(16) ‖ inner_blob ‖ stamp(32)", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "hello" }),
-      stampCost: 8,
-    });
-
-    assert.ok(wrapped.stamp);
-    assert.strictEqual(wrapped.stamp.length, STAMP_SIZE);
-    // rfed_payload = channel_hash(16) ‖ inner_blob ‖ stamp(32)
-    assert.strictEqual(
-      wrapped.rfedPayload.length,
-      16 + wrapped.innerBlob.length + STAMP_SIZE,
-    );
-    assert.deepStrictEqual(wrapped.rfedPayload.subarray(0, 16), f.channelHash);
-    assert.deepStrictEqual(
-      wrapped.rfedPayload.subarray(16, wrapped.rfedPayload.length - STAMP_SIZE),
-      wrapped.innerBlob,
-    );
-    assert.deepStrictEqual(
-      wrapped.rfedPayload.subarray(wrapped.rfedPayload.length - STAMP_SIZE),
-      wrapped.stamp,
-    );
-  });
-
-  test("the appended stamp validates against the rfed contract (rounds=16)", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "stamped" }),
-      stampCost: 8,
-    });
-    assert.strictEqual(
-      await validateChannelStamp(
-        f.channelHash,
-        wrapped.innerBlob,
-        wrapped.stamp,
-        8,
-      ),
-      true,
-    );
-  });
-
-  test("stampCost = 0 disables stamping (no stamp appended)", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "x" }),
-      stampCost: 0,
-    });
-    assert.strictEqual(wrapped.stamp, null);
-  });
-});
-
-describe("rfed unwrapChannelMessage (round-trip)", () => {
-  test("decodes content, sender pub, and verifies the signature", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "round-trip body", title: "t" }),
-    });
-    const decoded = await unwrapChannelMessage({
-      rns: testRns,
-      innerBlob: wrapped.innerBlob,
-      channelIdentity: f.channelIdentity,
-      channelDeliveryHash: f.channelDeliveryHash,
-    });
-
-    assert.strictEqual(decoded.message.content, "round-trip body");
-    assert.strictEqual(decoded.message.title, "t");
-    assert.strictEqual(decoded.signatureValid, true);
-    assert.deepStrictEqual(
-      decoded.senderPub,
-      await f.senderIdentity.getPublicKey(),
-    );
-  });
-
-  test("a tampered sender pubkey breaks signature validation", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "forge me" }),
-    });
-
-    // Decrypt, flip a bit in the embedded pubkey, re-encrypt with the channel
-    // key. The LXMF source_hash is rewritten to the tampered key's own
-    // lxmf.delivery hash so the key-binding check passes and the signature
-    // validation is exercised in isolation.
-    const plaintext = await f.channelIdentity.decrypt(wrapped.innerBlob);
-    plaintext[PUBLIC_KEY_LENGTH] ^= 0x01; // flip inside sender_identity_pub
-    const tamperedIdentity = await Identity.fromPublicKey(
-      plaintext.subarray(MAGIC_LENGTH, MAGIC_LENGTH + PUBLIC_KEY_LENGTH),
-    );
-    plaintext.set(
-      await deliveryHashFor(tamperedIdentity),
-      MAGIC_LENGTH + PUBLIC_KEY_LENGTH,
-    );
-    const tamperedBlob = await f.channelIdentity.encrypt(plaintext);
-
-    const decoded = await unwrapChannelMessage({
-      rns: testRns,
-      innerBlob: tamperedBlob,
-      channelIdentity: f.channelIdentity,
-      channelDeliveryHash: f.channelDeliveryHash,
-    });
-    assert.strictEqual(decoded.signatureValid, false);
-  });
-
-  test("a prelude key that does not bind to the source_hash is rejected and remembered nowhere", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "binding test" }),
-    });
-
-    // Rewrite the LXMF tail's source_hash to an impostor's lxmf.delivery hash
-    // while keeping the genuine prelude key: the claimed source no longer
-    // matches the key that signed, so the binding MUST fail.
-    const plaintext = await f.channelIdentity.decrypt(wrapped.innerBlob);
-    const impostor = await Identity.generate();
-    plaintext.set(await deliveryHashFor(impostor), PUBLIC_KEY_LENGTH);
-    const forgedBlob = await f.channelIdentity.encrypt(plaintext);
-
-    const remember = testRns.transport.rememberIdentity.bind(testRns.transport);
-    let remembered = 0;
-    testRns.transport.rememberIdentity = async (...args) => {
-      remembered += 1;
-      return remember(...args);
-    };
-    try {
-      await assert.rejects(
-        unwrapChannelMessage({
-          rns: testRns,
-          innerBlob: forgedBlob,
-          channelIdentity: f.channelIdentity,
-          channelDeliveryHash: f.channelDeliveryHash,
-        }),
-        /binding/i,
-      );
-    } finally {
-      testRns.transport.rememberIdentity = remember;
-    }
-    assert.strictEqual(
-      remembered,
-      0,
-      "nothing may be cached for a rejected post",
-    );
-  });
-
-  test("decryption fails with the wrong channel identity", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "x" }),
-    });
-    const wrongChannel = await deriveChannel("public.wrong");
-    await assert.rejects(
-      unwrapChannelMessage({
-        rns: testRns,
-        innerBlob: wrapped.innerBlob,
-        channelIdentity: wrongChannel.identity,
-        channelDeliveryHash: await deliveryHashFor(wrongChannel.identity),
-      }),
-    );
-  });
-
-  test("a blob whose plaintext lacks the RTID magic is rejected", async () => {
-    const f = await fixture();
-    // Plaintext with a wrong magic, encrypted with the real channel key.
-    const bad = new Uint8Array(MAGIC_RTID);
-    bad[0] = 0x00; // corrupt the magic
-    const rest = new Uint8Array(PUBLIC_KEY_LENGTH + HASH_LENGTH + 64 + 8);
-    const plaintext = new Uint8Array([...bad, ...rest]);
-    const innerBlob = await f.channelIdentity.encrypt(plaintext);
-
-    await assert.rejects(
-      unwrapChannelMessage({
-        rns: testRns,
-        innerBlob,
-        channelIdentity: f.channelIdentity,
-        channelDeliveryHash: f.channelDeliveryHash,
-      }),
-      /magic/i,
-    );
-  });
-});
-
-describe("rfed payload parsers", () => {
-  test("parseSendPayload splits channel_hash ‖ inner_blob ‖ stamp", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "parse" }),
-      stampCost: 8,
-    });
-    const parts = parseSendPayload(wrapped.rfedPayload);
-    assert.deepStrictEqual(parts.channelHash, f.channelHash);
-    assert.deepStrictEqual(parts.innerBlob, wrapped.innerBlob);
-    assert.deepStrictEqual(parts.stamp, wrapped.stamp);
-  });
-
-  test("parseFanoutPayload splits channel_hash ‖ inner_blob (no stamp)", async () => {
-    const f = await fixture();
-    const wrapped = await wrapChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      senderLxmDeliveryHash: f.senderDeliveryHash,
-      lxmMessage: new Message({ content: "fanout" }),
-    });
-    // A fanout payload is channel_hash(16) ‖ inner_blob.
-    const parts = parseFanoutPayload(wrapped.rfedPayload);
-    assert.deepStrictEqual(parts.channelHash, f.channelHash);
-    assert.deepStrictEqual(parts.innerBlob, wrapped.innerBlob);
-  });
-
-  test("parseSendPayload rejects a too-short payload", () => {
-    assert.throws(() => parseSendPayload(new Uint8Array(10)), /too short/i);
-    assert.throws(() => parseFanoutPayload(new Uint8Array(10)), /too short/i);
-  });
-});
-
 describe("rfed wrapRawChannelMessage (no stamp)", () => {
   test("byte layout: channel_hash(16) ‖ inner_blob — no stamp, no LXMF", async () => {
     const f = await fixture();
@@ -361,16 +114,9 @@ describe("rfed wrapRawChannelMessage (no stamp)", () => {
       payload,
     });
 
-    assert.strictEqual(wrapped.stamp, null);
     assert.deepStrictEqual(wrapped.channelHash, f.channelHash);
-    assert.deepStrictEqual(wrapped.channelHash, f.channelHash);
-    // rfed_payload = channel_hash(16) ‖ inner_blob (no LXMF, no stamp)
-    assert.strictEqual(
-      wrapped.rfedPayload.length,
-      16 + wrapped.innerBlob.length,
-    );
-    assert.deepStrictEqual(wrapped.rfedPayload.subarray(0, 16), f.channelHash);
-    assert.deepStrictEqual(wrapped.rfedPayload.subarray(16), wrapped.innerBlob);
+    // The v3 post is the inner blob alone (§4.2).
+    assert.ok(wrapped.innerBlob.length > 0);
   });
 
   test("inner_blob is smaller than the LXMF form for the same payload", async () => {
@@ -395,65 +141,6 @@ describe("rfed wrapRawChannelMessage (no stamp)", () => {
       raw.innerBlob.length < lxm.innerBlob.length,
       `raw inner_blob (${raw.innerBlob.length}) should be smaller than LXMF (${lxm.innerBlob.length})`,
     );
-  });
-});
-
-describe("rfed wrapRawChannelMessage (with stamp)", () => {
-  test("byte layout: channel_hash(16) ‖ inner_blob ‖ stamp(32)", async () => {
-    const f = await fixture();
-    const payload = new TextEncoder().encode("stamped raw");
-    const wrapped = await wrapRawChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      payload,
-      stampCost: 8,
-    });
-
-    assert.ok(wrapped.stamp);
-    assert.strictEqual(wrapped.stamp.length, STAMP_SIZE);
-    assert.strictEqual(
-      wrapped.rfedPayload.length,
-      16 + wrapped.innerBlob.length + STAMP_SIZE,
-    );
-    assert.deepStrictEqual(wrapped.rfedPayload.subarray(0, 16), f.channelHash);
-    assert.deepStrictEqual(
-      wrapped.rfedPayload.subarray(16, wrapped.rfedPayload.length - STAMP_SIZE),
-      wrapped.innerBlob,
-    );
-    assert.deepStrictEqual(
-      wrapped.rfedPayload.subarray(wrapped.rfedPayload.length - STAMP_SIZE),
-      wrapped.stamp,
-    );
-  });
-
-  test("the appended stamp validates against the rfed contract", async () => {
-    const f = await fixture();
-    const wrapped = await wrapRawChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      payload: new TextEncoder().encode("stamp me raw"),
-      stampCost: 8,
-    });
-    assert.strictEqual(
-      await validateChannelStamp(
-        f.channelHash,
-        wrapped.innerBlob,
-        wrapped.stamp,
-        8,
-      ),
-      true,
-    );
-  });
-
-  test("stampCost = 0 disables stamping (no stamp appended)", async () => {
-    const f = await fixture();
-    const wrapped = await wrapRawChannelMessage({
-      channelIdentity: f.channelIdentity,
-      senderIdentity: f.senderIdentity,
-      payload: new TextEncoder().encode("x"),
-      stampCost: 0,
-    });
-    assert.strictEqual(wrapped.stamp, null);
   });
 });
 

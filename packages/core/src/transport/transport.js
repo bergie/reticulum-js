@@ -1021,6 +1021,20 @@ export class TransportCore extends EventTarget {
   }
 
   /**
+   * Recalls the app_data of the last-heard announce for a destination, or
+   * `null` when it is unknown or the announce carried none. RFed reads a
+   * node's stamp cost, protocol version and backup flag from here (RFed §2,
+   * §4.2), as LXMF reads a stamp cost from an announce.
+   *
+   * @param {Uint8Array} destinationHash
+   * @returns {Promise<Uint8Array|null>}
+   */
+  async recallAnnounceAppData(destinationHash) {
+    const entry = this.caches.knownDestinations.get(toHex(destinationHash));
+    return entry?.appData ?? null;
+  }
+
+  /**
    * The transport instance identity hash used for the `transport_id` slot of
    * emitted path requests. Python's `Transport.identity` is a persisted node
    * identity; ours is an ephemeral per-instance value — on a leaf node the

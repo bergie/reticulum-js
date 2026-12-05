@@ -7,9 +7,10 @@
  * Boots a `Reticulum` instance with a mesh interface, loads (or creates) the
  * node identity, and runs one or both roles sharing that instance + identity:
  *
- *   - **rfed node** (default on; `--no-rfed` disables): hydrates the four rfed
- *     stores from disk and runs an {@link RFedNode} with periodic maintenance,
- *     persistence, backup failover, and optional static peer sync.
+ *   - **rfed node** (default on; `--no-rfed` disables): hydrates the three rfed
+ *     stores from disk and runs an {@link RFedNode} (RFed standard, version 3)
+ *     with periodic maintenance and persistence. Node peer sync (RFed §9) and
+ *     the transition support (§11) are not wired here yet.
  *   - **LXMF propagation node** (`--lxmf-propagation`): an `lxmd`-like
  *     propagation node with disk-persisted message store, optional static
  *     peers, and autopeering.
@@ -22,22 +23,15 @@
  * Options:
  *   --rfed-dir <path>          store directory (rfed + LXMF). Default ./rfed-data
  *   --rns-dir <path>           Reticulum storage dir (identity/paths). Default ./reticulum
- *   --name <name>              rfed.node announce display name. Default "rfed"
- *   --stamp-cost <bits>        required PoW leading-zero bits (0 = disabled). Default 16
- *   --stamp-flex <bits>        downward cost tolerance. Default 3
+ *   --name <name>              rfed.link announce display name (§10). Default "rfed"
+ *   --stamp-cost <bits>        the default tier's cost of a post (§10; 0 = no stamp
+ *                              until the operator sets one). Default 0
+ *   --stamp-flex <bits>        downward cost tolerance (§10). Default 3
  *   --interface <shared|auto|tcp>   mesh interface. Default "shared"
- *   --sync-peer <hex>          rfed.node hash to always sync with (repeatable;
- *                              seeded immediately + tracked by FedSync)
- *   --sync-tick-interval <sec> rfed FedSync auto-sync tick period. Default 30
- *   --from-static-only         only track --sync-peer hashes (ignore discovered
- *                              rfed.node peers); default tracks all announces
  *   --sync-interval <sec>      LXMF propagation peer-sync period. Default 300
  *   --maintenance-interval <sec>    maintenance + persist period. Default 3600
- *   --primary-node <hex>       designated backup target for this node's subs (SPEC §11)
- *   --secondary-node <hex>     fallback backup target (repeatable)
- *   --owner-offline-secs <sec> silence before a backup fails over. Default 90
- *   --trusted-backup-peer <hex>  restrict /rfed/backup/push to these owners (repeatable)
- *   --backup-interval <sec>    backup push + failover tick period. Default 30
+ *   --announce-interval-min <m>  minutes between rfed.link announces (§2: 360)
+ *   --no-announce-at-start     do not announce rfed.link at start (§10)
  *
  * LXMF propagation node (optional, --lxmf-propagation):
  *   --lxmf-propagation         also run an LXMF propagation node (lxmd-like)
@@ -50,10 +44,8 @@
  *   --autopeer-max-cost <bits> max advertised peering cost to auto-peer at. Default 18
  *   --lxmf-message-ttl-days <n>  prune stored LXMF messages older than this (default: none)
  *
- * Storage limits + TTLs (per-role unless noted):
- *   --storage-limit-mb <n>     byte cap for BOTH rfed blobs and LXMF messages. Default 500
- *   --blob-ttl-days <n>        rfed blob age TTL. Default 30
- *   --deferred-ttl-days <n>    rfed deferred-queue entry TTL. Default 7
+ * Storage limits (per-role unless noted):
+ *   --storage-limit-mb <n>     byte cap for BOTH rfed items and LXMF messages. Default 500
  *
  * Environment (tcp interface only): RNS_HOST (default 127.0.0.1), RNS_PORT (42424)
  *
@@ -75,10 +67,6 @@ import { nodeStamper, stopNodeStamper } from "../utils/stamper.js";
 
 const MAINTENANCE_INTERVAL_DEFAULT = 3600;
 const SYNC_INTERVAL_DEFAULT = 300;
-/** rfed FedSync auto-sync tick cadence (Rust main loop ticks `tick_sync`). */
-const SYNC_TICK_INTERVAL_DEFAULT = 30;
-/** Backup push + failover tick cadence (SPEC §11; Rust `BACKUP_TICK_SECS`). */
-const BACKUP_INTERVAL_DEFAULT = 30;
 
 /**
  * Boots and runs the configured role(s) until interrupted.
@@ -90,31 +78,19 @@ async function main() {
       "rfed-dir": { type: "string", default: "./rfed-data" },
       "rns-dir": { type: "string", default: "./reticulum" },
       name: { type: "string", default: "rfed" },
-      "stamp-cost": { type: "string", default: "16" },
+      "stamp-cost": { type: "string", default: "0" },
       "stamp-flex": { type: "string", default: "3" },
       interface: { type: "string", default: "shared" },
-      "sync-peer": { type: "string", multiple: true, default: [] },
       "sync-interval": {
         type: "string",
         default: String(SYNC_INTERVAL_DEFAULT),
       },
-      "sync-tick-interval": {
-        type: "string",
-        default: String(SYNC_TICK_INTERVAL_DEFAULT),
-      },
-      "from-static-only": { type: "boolean", default: false },
       "maintenance-interval": {
         type: "string",
         default: String(MAINTENANCE_INTERVAL_DEFAULT),
       },
-      "primary-node": { type: "string" },
-      "secondary-node": { type: "string", multiple: true, default: [] },
-      "owner-offline-secs": { type: "string", default: "90" },
-      "trusted-backup-peer": { type: "string", multiple: true, default: [] },
-      "backup-interval": {
-        type: "string",
-        default: String(BACKUP_INTERVAL_DEFAULT),
-      },
+      "announce-interval-min": { type: "string", default: "360" },
+      "no-announce-at-start": { type: "boolean", default: false },
       // ── LXMF propagation node (optional) ──
       "lxmf-propagation": { type: "boolean", default: false },
       "no-rfed": { type: "boolean", default: false },
@@ -125,46 +101,23 @@ async function main() {
       autopeer: { type: "boolean", default: false },
       "autopeer-max-cost": { type: "string", default: "18" },
       "lxmf-message-ttl-days": { type: "string" },
-      // ── Storage limits + TTLs ──
+      // ── Storage limits ──
       "storage-limit-mb": { type: "string" },
-      "blob-ttl-days": { type: "string", default: "30" },
-      "deferred-ttl-days": { type: "string", default: "7" },
     },
   });
 
   const rfedDir = values["rfed-dir"];
   const stampCost = Number.parseInt(values["stamp-cost"], 10) || 0;
-  const stampFlex = Number.parseInt(values["stamp-flex"], 10) || 0;
+  const stampFlex = Number.parseInt(values["stamp-flex"], 10) || 3;
   const maintenanceInterval =
     Number.parseInt(values["maintenance-interval"], 10) ||
     MAINTENANCE_INTERVAL_DEFAULT;
   const syncInterval =
     Number.parseInt(values["sync-interval"], 10) || SYNC_INTERVAL_DEFAULT;
-  const syncTickInterval =
-    Number.parseInt(values["sync-tick-interval"], 10) ||
-    SYNC_TICK_INTERVAL_DEFAULT;
-  const fromStaticOnly = values["from-static-only"];
-  const backupInterval =
-    Number.parseInt(values["backup-interval"], 10) || BACKUP_INTERVAL_DEFAULT;
-  const ownerOfflineSecs =
-    Number.parseInt(values["owner-offline-secs"], 10) || 90;
-  /** @type {string[]} */
-  const syncPeers = values["sync-peer"];
-  /** @type {Uint8Array[]} */
-  const staticPeerHashes = syncPeers.map((h) => fromHex(h));
+  const announceIntervalMin =
+    Number.parseInt(values["announce-interval-min"], 10) || 360;
+  const announceAtStart = !values["no-announce-at-start"];
   const iface = values.interface;
-  // Backup failover (SPEC §11). Hashes are 16 bytes (32 hex chars).
-  const primaryNode = values["primary-node"]
-    ? fromHex(values["primary-node"])
-    : null;
-  /** @type {Uint8Array[]} */
-  const secondaryNodes = (values["secondary-node"] ?? []).map((h) =>
-    fromHex(h),
-  );
-  /** @type {Uint8Array[]} */
-  const trustedBackupPeers = (values["trusted-backup-peer"] ?? []).map((h) =>
-    fromHex(h),
-  );
 
   // ── Role selection + limits ──────────────────────────────────────────
   const enableRfed = !values["no-rfed"];
@@ -184,10 +137,6 @@ async function main() {
   const storageLimitBytes = values["storage-limit-mb"]
     ? Number.parseInt(values["storage-limit-mb"], 10) * 1000 * 1000
     : 500 * 1000 * 1000;
-  const blobTtlSecs =
-    (Number.parseInt(values["blob-ttl-days"], 10) || 30) * 24 * 3600;
-  const deferredTtlSecs =
-    (Number.parseInt(values["deferred-ttl-days"], 10) || 7) * 24 * 3600;
   const lxmfMessageTtlSecs = values["lxmf-message-ttl-days"]
     ? Number.parseInt(values["lxmf-message-ttl-days"], 10) * 24 * 3600
     : null;
@@ -223,10 +172,9 @@ async function main() {
       storageLimitBytes: storageLimitBytes ?? undefined,
     });
     console.log(
-      `Loaded rfed stores: ${stores.blobStore.allMessageIds().length} blob(s), ` +
-        `${stores.subscriptions.length} subscription(s), ` +
-        `${stores.deferred.totalLen()} deferred, ` +
-        `${stores.notify.count} notify registration(s).`,
+      `Loaded rfed stores: ${stores.itemStore.size} item(s), ` +
+        `${stores.subscriptions.exportRecords().length} subscription(s), ` +
+        `${stores.deferred.total} deferred.`,
     );
     node = new RFedNode({
       identity,
@@ -236,32 +184,21 @@ async function main() {
         name: values.name,
         stampCost,
         stampFlexibility: stampFlex,
+        announceIntervalMinutes: announceIntervalMin,
+        announceAtStart,
         // Fast node:crypto stamp engine (work doc #45): workblock builds and
         // stamp searches run in a worker thread instead of blocking the event
         // loop — essential for nodes with busy stamp traffic.
         stampEngine: nodeStamper,
         storageLimitBytes: storageLimitBytes ?? undefined,
-        blobTtlSecs,
-        deferredTtlSecs,
-        primaryNode,
-        secondaryNodes,
-        ownerOfflineSecs,
-        trustedBackupPeers,
-        staticPeers: staticPeerHashes,
-        fromStaticOnly,
       },
     });
     await node.start();
     console.log(
-      `rfed.node up — ${toHex(node.nodeHash ?? new Uint8Array())} ` +
-        `(stamp cost ${stampCost || "off"}, flex ${stampFlex}, ` +
-        `${staticPeerHashes.length} static peer(s)` +
-        (fromStaticOnly ? ", static-only" : "") +
-        ")",
+      `rfed.link up — ${toHex(node.nodeHash ?? new Uint8Array())} ` +
+        `(stamp cost ${stampCost || "none"}, flex ${stampFlex}, ` +
+        `announce every ${announceIntervalMin} min)`,
     );
-    for (const peerHex of syncPeers) {
-      rns.transport.requestPath(fromHex(peerHex));
-    }
   }
 
   // ── LXMF propagation node (optional) ─────────────────────────────────
@@ -299,16 +236,20 @@ async function main() {
   const persist = async () => {
     try {
       if (node) {
-        const { blobsEvicted, deferredEvicted } = node.tickMaintenance();
+        const counts = node.tickMaintenance();
         await saveRFedStores(rfedDir, {
-          blobStore: node.blobStore,
+          itemStore: node.itemStore,
           subscriptions: node.subscriptions,
           deferred: node.deferred,
-          notify: node.notifyRegistry,
         });
-        if (blobsEvicted || deferredEvicted) {
+        if (
+          counts.subscriptionsExpired ||
+          counts.deferredExpired ||
+          counts.itemsExpired
+        ) {
           console.log(
-            `rfed maintenance: evicted ${blobsEvicted} blob(s), ${deferredEvicted} deferred; persisted.`,
+            `rfed maintenance: expired ${counts.subscriptionsExpired} subscription(s), ` +
+              `${counts.deferredExpired} deferred, ${counts.itemsExpired} item(s); persisted.`,
           );
         }
       }
@@ -324,44 +265,6 @@ async function main() {
     }
   };
   const maintenanceTimer = setInterval(persist, maintenanceInterval * 1000);
-
-  // ── Periodic: rfed backup push + failover (SPEC §11) ─────────────────
-  let backupTimer = null;
-  if (node) {
-    const backupTick = async () => {
-      try {
-        const res = await node.tickBackupDelivery();
-        if (res.pushed || res.adopted || res.pruned || res.repushed) {
-          console.log(
-            `backup: pushed ${res.pushed}, adopted ${res.adopted}, ` +
-              `repushed ${res.repushed}, pruned ${res.pruned}.`,
-          );
-        }
-      } catch (err) {
-        console.warn(`backup tick failed: ${String(err)}`);
-      }
-    };
-    backupTimer = setInterval(backupTick, backupInterval * 1000);
-  }
-
-  // ── Periodic: rfed peer sync ─────────────────────────────────────────
-  let syncTimer = null;
-  if (node) {
-    const syncTick = async () => {
-      try {
-        const ingested = await node.syncPeers();
-        if (ingested > 0) {
-          console.log(
-            `rfed sync: ${ingested} blob(s) from ${node.fedSync.peerCount} peer(s)`,
-          );
-        }
-      } catch (err) {
-        console.warn(`rfed sync tick failed: ${String(err)}`);
-      }
-    };
-    syncTimer = setInterval(syncTick, syncTickInterval * 1000);
-    setTimeout(syncTick, 5000);
-  }
 
   // ── Periodic: LXMF propagation peer sync ─────────────────────────────
   let lxmfSyncTimer = null;
@@ -385,17 +288,14 @@ async function main() {
     shuttingDown = true;
     console.log(`\n${sig} received — flushing stores and shutting down…`);
     clearInterval(maintenanceTimer);
-    if (backupTimer) clearInterval(backupTimer);
-    if (syncTimer) clearInterval(syncTimer);
     if (lxmfSyncTimer) clearInterval(lxmfSyncTimer);
     try {
       if (node) {
         node.stop();
         await saveRFedStores(rfedDir, {
-          blobStore: node.blobStore,
+          itemStore: node.itemStore,
           subscriptions: node.subscriptions,
           deferred: node.deferred,
-          notify: node.notifyRegistry,
         });
       }
       if (lxmfRouter?.propagationNode) {
