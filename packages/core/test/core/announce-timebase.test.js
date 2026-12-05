@@ -57,6 +57,12 @@ test("a same-second announce is deferred once, then emitted with a newer timebas
   const firstTimebase = timebaseOf(captured[0]);
   assert.strictEqual(dest.announceTimebase, firstTimebase);
 
+  // The same-second precondition is not guaranteed on wall clock alone — an
+  // announce that lands near a second boundary would already be in the next
+  // second. Force the destination's timebase to the current second so the
+  // next emission is deterministically timebase-equivalent.
+  dest.announceTimebase = Math.floor(Date.now() / 1000);
+
   // A second announce in the same wall-clock second is deferred: nothing is
   // emitted immediately, and the deferred emission lands ~2.5 s later with a
   // strictly newer timebase.
@@ -92,6 +98,8 @@ test("an emission while a deferred announce is already waiting is dropped", asyn
 
   await dest.announce();
   assert.strictEqual(captured.length, 1);
+  // Force the same-second precondition deterministically (see the note above).
+  dest.announceTimebase = Math.floor(Date.now() / 1000);
   await dest.announce(); // deferred, waiting
   await dest.announce(); // dropped: one deferral is already in flight
   assert.strictEqual(captured.length, 1, "nothing new on air while waiting");

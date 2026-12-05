@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+### Fixed
+- The `/offer` "rejects an invalid peering key" test now uses an all-zero key (stamp value 0, below any cost): a random 32-byte key met a peering cost of 8 by chance (~2^-8), making the test a lottery that failed intermittently (`true !== 243`).
 
 ## [0.10.2] - 2026-11-24
 
@@ -10,6 +12,8 @@
 
 ## [0.9.13] - 2026-10-18
 ### Fixed
+- The `/offer` "rejects an invalid peering key" test now uses an all-zero key (stamp value 0, below any cost): a random 32-byte key met a peering cost of 8 by chance (~2^-8), making the test a lottery that failed intermittently (`true !== 243`).
+
 - `LXMPeer.sync()` can no longer be re-entered mid-sync (Python `LXMPeer.sync` IDLE-gate parity): an overlapping driver pass — the sync interval firing while a stalled transfer is still pending — previously started a second link and a second full container against the same peer, piling up in-flight syncs. The gate covers the whole sync, and link establishment moved inside the guarded region so any failure resets the state machine instead of wedging the peer out of all future syncs.
 - `LXMPeer.sync()` now bounds its outbound transfer wait at `RESOURCE_TRANSFER_TIMEOUT_MS` (default 60 s, overridable per peer via `transferTimeoutMs`). The JS Resource has no sender-side watchdog, so a stalled receiver on a keepalive-sustained link — pings answered, parts never pulled — previously hung the sync forever holding the container buffers and the link; the timeout unwinds it through the existing failure teardown.
 - `LXMRouter.syncPeers()` skips overlapping passes: a pass that outlives its driver's interval no longer lets the next interval start a concurrent second pass over the same peers.

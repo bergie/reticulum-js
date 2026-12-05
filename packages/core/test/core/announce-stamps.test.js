@@ -467,9 +467,9 @@ test("shipped stamp defaults are the RNS 1.6.2 values (fresh process)", async ()
   // Under runners that share one process across test files (bun), import-time
   // mutations of the class knobs from other files make an in-process default
   // assertion unreliable. The shipped defaults are read in a fresh subprocess.
-  const { execFile } = await import("node:child_process");
-  const { promisify } = await import("node:util");
-  const run = promisify(execFile);
+  // The spawn form is runtime-specific: Node takes `--input-type=module -e`,
+  // Bun takes `-e`, Deno reads the program from stdin (`run -`).
+  const { execFileSync } = await import("node:child_process");
   const code = [
     'import { TransportCore } from "./src/transport/transport.js";',
     "console.log(JSON.stringify({",
@@ -484,11 +484,20 @@ test("shipped stamp defaults are the RNS 1.6.2 values (fresh process)", async ()
     "  lrCost: TransportCore.LR_COST,",
     "}));",
   ].join("\n");
-  const { stdout } = await run(
-    process.execPath,
-    ["--input-type=module", "-e", code],
-    { cwd: import.meta.dirname + "/../.." },
-  );
+  /** @type {string[]} */
+  let args;
+  if (globalThis.Deno) {
+    args = ["run", "--allow-read", "--quiet", "-"];
+  } else if (globalThis.Bun) {
+    args = ["-e", code];
+  } else {
+    args = ["--input-type=module", "-e", code];
+  }
+  const stdout = execFileSync(process.execPath, args, {
+    cwd: import.meta.dirname + "/../..",
+    input: globalThis.Deno ? code : undefined,
+    encoding: "utf8",
+  });
   const defaults = JSON.parse(stdout);
   assert.strictEqual(defaults.stampDestinations, true);
   assert.strictEqual(defaults.stampPathRequests, true);

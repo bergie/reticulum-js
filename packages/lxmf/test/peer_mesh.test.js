@@ -178,7 +178,10 @@ describe("PropagationNode /offer handler", () => {
       peeringCost: 8,
       getLocalIdentityHash: () => nodeIdentity.identityHash,
     });
-    const bogus = rnd(32);
+    // An all-zero key has stamp value 0, below any positive cost — a random
+    // key would meet a low cost by chance (~2^-8 at cost 8), making this a
+    // lottery instead of a rejection test.
+    const bogus = new Uint8Array(32);
     const response = await node.handleOfferRequest(remoteIdentity, [
       bogus,
       [rnd(32)],
