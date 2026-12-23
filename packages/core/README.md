@@ -8,10 +8,10 @@ Reticulum is a mesh networking stack designed for both local and wide-area netwo
 
 ## Building blocks
 
-Reticulum gives several building blocks for enabling applications and users to communicate with each other:
+Reticulum gives applications and users several building blocks for communication:
 
 - **Packets**: raw data packets, either as-is or over an established Link
-- **LXMF Messages**: one-to-one structured payloads with store-and-forward capability. Think instant messaging, email, telemetry transfer. With the addition of RFed, LXMF messaging also works many-to-many
+- **LXMF Messages**: one-to-one structured payloads with store-and-forward capability. Examples: instant messaging, email, and telemetry transfer. With the addition of RFed, LXMF messaging also works many-to-many
 - **Request/Response**: calls to services, with optional request payloads and identification. Think `fetch`
 - **Resources**: large chunkable file transport
 - **Channels**: bidirectional data channels with a peer
@@ -22,9 +22,9 @@ Read the [Zen of Reticulum](https://reticulum.network/manual/zen.html) for more 
 
 ## Status
 
-Early stages, but we are able to send and receive LXMF messages, and make NomadNet page requests.
+The project is in an early stage. We can send and receive LXMF messages, and make NomadNet page requests.
 
-At this point the aim is for JavaScript applications to be able to be _leaf nodes_ in a Reticulum mesh, meaning that they will not route traffic for others. Full capability of acting as a _transport node_ would be great to have and is on the roadmap.
+At this point, the aim is for JavaScript applications to be _leaf nodes_ in a Reticulum mesh. Leaf nodes do not route traffic for others. Acting as a full _transport node_ is on the roadmap.
 
 ## Installation
 
@@ -43,16 +43,13 @@ npm install @reticulum/core
 
 ## Usage
 
-The quickest way to use Reticulum.js is to attach to a local shared Reticulum
-instance (for example, the `rnsd` daemon already running on your machine),
-set up an identity, and exchange [LXMF](https://reticulum.network/manual/lxmf.html)
-messages:
+The quickest way to use Reticulum.js is to attach to a local shared Reticulum instance (for example, the `rnsd` daemon already running on your machine), set up an identity, and exchange [LXMF](https://reticulum.network/manual/lxmf.html) messages:
 
 ```js
 import { fromHex, Identity, Reticulum, toHex } from "@reticulum/core";
-// LXMF messaging lives in its own package — install `@reticulum/lxmf`.
+// LXMF messaging lives in its own package. Install `@reticulum/lxmf`.
 import { LXMessage, LXMRouter } from "@reticulum/lxmf";
-// TCP and shared-instance interfaces are Node-only — install `@reticulum/node`.
+// TCP and shared-instance interfaces are Node-only. Install `@reticulum/node`.
 import {
   LocalClientInterface,
   TCPClientInterface,
@@ -99,19 +96,13 @@ const outgoing = new LXMessage({
 await lxmf.send(outgoing, identity, null);
 ```
 
-> The destination address is the peer's `lxmf.delivery` destination hash. You
-> typically learn it from an announce or out-of-band; substitute a real
-> 16-byte hex address before sending.
+> The destination address is the peer's `lxmf.delivery` destination hash. You typically learn it from an announce, or out-of-band. Substitute a real 16-byte hex address before sending.
 
-A complete runnable version (with identity persistence and echo replies) lives
-in [`examples/lxmf_echobot.js`](../../examples/lxmf_echobot.js).
+A complete runnable version (with identity persistence and echo replies) lives in [`examples/lxmf_echobot.js`](../../examples/lxmf_echobot.js).
 
 ## Interfaces
 
-Network interfaces are **not** re-exported from the package main entry —
-import the one you need directly by subpath. The browser-safe client
-interfaces live in this package; Node-only interfaces live in the
-[`@reticulum/node`](../node/README.md) companion.
+Network interfaces are **not** re-exported from the package main entry. Import the one you need directly by subpath. The browser-safe client interfaces live in this package. Node-only interfaces live in the [`@reticulum/node`](../node/README.md) companion.
 
 ```js
 import { HttpPostClientInterface } from "@reticulum/core/src/interfaces/http.js";
@@ -119,10 +110,7 @@ import { WebSocketClientInterface } from "@reticulum/core/src/interfaces/websock
 import { WebRTCInterface } from "@reticulum/core/src/interfaces/webrtc.js";
 ```
 
-> **Browser secure contexts:** an HTTPS page cannot open `ws://` (mixed-content
-> blocking), so dial a TLS-terminating peer over `wss://` instead. Pass
-> `ssl: true` (or a `wss://` `url`) and the standard `WebSocket` API negotiates
-> TLS from the scheme:
+> **Browser secure contexts:** an HTTPS page cannot open `ws://` (mixed-content blocking), so dial a TLS-terminating peer over `wss://` instead. Pass `ssl: true` (or a `wss://` `url`) and the standard `WebSocket` API negotiates TLS from the scheme:
 >
 > ```js
 > new WebSocketClientInterface({ host: "node.example.org", port: 443, ssl: true });
@@ -141,11 +129,7 @@ import {
 } from "@reticulum/node";
 ```
 
-`LocalClientInterface` also hosts the shared-instance endpoint discovery
-(`getSharedInstanceEndpoint` / `loadConfig` / `parseConfigFile` /
-`resolveConfigDir`, ported from the Python `~/.reticulum/config`) and a static
-factory that discovers + connects in one call, returning a connected interface
-(or `null` if `share_instance = No` / unreachable) for the caller to attach:
+`LocalClientInterface` also hosts the shared-instance endpoint discovery (`getSharedInstanceEndpoint`, `loadConfig`, `parseConfigFile`, and `resolveConfigDir`, ported from the Python `~/.reticulum/config`) and a static factory that discovers and connects in one call. The factory returns a connected interface for the caller to attach, or `null` when `share_instance` is `No`, or when the endpoint is unreachable:
 
 ```js
 import { LocalClientInterface } from "@reticulum/node";
@@ -156,11 +140,7 @@ if (shared) rns.addInterface(shared, true);
 
 ### Paper messaging
 
-LXMF messages can also be delivered completely out-of-band — printed on
-paper, photographed as a QR code, or shared as a string — using the *paper*
-delivery method. A paper message is encrypted to the recipient exactly like a
-propagated one, but instead of travelling over the network it is encoded as an
-`lxm://` URI that the recipient ingests later:
+LXMF messages can also travel completely out of band with the *paper* delivery method. You can print a paper message, photograph it as a QR code, or share it as a string. A paper message is encrypted to the recipient exactly like a propagated one. It does not travel over the network. Instead, the message is encoded as an `lxm://` URI that the recipient ingests later:
 
 ```js
 import { toHex } from "@reticulum/core";
@@ -181,7 +161,7 @@ const outgoing = new LXMessage({
   content: "Scanned from a QR code!",
 });
 
-// Produce the lxm:// URI (e.g. render it into a QR code). The encrypted
+// Produce the lxm:// URI (for example, render it into a QR code). The encrypted
 // payload must fit within LXMFConstants.PAPER_MDU bytes (QR-code capacity).
 const uri = await outgoing.toPaperUri(identity, recipientOut);
 console.log(uri); // lxm://...
@@ -199,10 +179,7 @@ lxmf.addEventListener("message", (event) => {
 const message = await lxmf.ingestUri(uri);
 ```
 
-`ingestUri` decrypts with the local `lxmf.delivery` destination, dispatches the
-usual `message` event, and de-duplicates by `transient_id` so scanning the same
-QR code twice is harmless. You can also work at the `LXMessage` level directly
-with `toPaperData` / `fromPaperData` / `fromPaperUri`.
+`ingestUri` decrypts with the local `lxmf.delivery` destination, dispatches the usual `message` event, and de-duplicates by `transient_id`, so a repeated scan of the same QR code is harmless. You can also work at the `LXMessage` level directly with `toPaperData`, `fromPaperData`, and `fromPaperUri`.
 
 ## License
 

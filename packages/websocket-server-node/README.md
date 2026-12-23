@@ -4,7 +4,7 @@ Node.js WebSocket **server** interface for [`@reticulum/core`](../core/README.md
 
 ## Why this package exists
 
-The `@reticulum/core` core ships the `WebSocketClientInterface` (a WebSocket *client*, browser-safe via Web APIs). A WebSocket *server*, however, cannot run in a browser and Node does not ship one natively. This companion listens for inbound WebSocket connections and spawns a `WebSocketClientInterface` per accepted connection, mirroring `TCPServerInterface`.
+The `@reticulum/core` core ships the `WebSocketClientInterface` (a WebSocket *client*, browser-safe via Web APIs). A WebSocket *server*, however, cannot run in a browser, and Node does not ship one natively. This companion listens for inbound WebSocket connections and spawns a `WebSocketClientInterface` per accepted connection. It mirrors `TCPServerInterface`.
 
 ## Installation
 
@@ -24,7 +24,7 @@ const rns = new Reticulum();
 
 const server = new WebSocketServerInterface({ listenPort: 4242 });
 server.addEventListener("connection", (event) => {
-  // Each accepted connection is a spawned WebSocketClientInterface; attach it
+  // Each accepted connection is a spawned WebSocketClientInterface. Attach it
   // to the transport. The server copies its bitrate onto each spawned client.
   rns.addInterface(event.detail, false);
 });
@@ -33,13 +33,9 @@ await server.connect();
 
 Set `framing: "kiss"` for RNode-style KISS-over-WebSocket peers (defaults to `raw`).
 
-## TLS / `wss://`
+## TLS and `wss://`
 
-Browsers running in a secure context (an HTTPS page) cannot open `ws://`
-connections (mixed-content blocking), so a browser-facing server must terminate
-TLS and listen for `wss://`. Enable it with `ssl: true` plus the PEM certificate
-chain and private key paths (mirrors the Python reference `ssl`/`certfile`/
-`keyfile` config keys):
+Browsers running in a secure context (an HTTPS page) cannot open `ws://` connections (mixed-content blocking), so a browser-facing server must terminate TLS and listen for `wss://`. Enable it with `ssl: true` plus the PEM certificate chain and private key paths. The options mirror the Python reference config keys `ssl`, `certfile`, and `keyfile`:
 
 ```js
 import fs from "node:fs";
@@ -53,8 +49,7 @@ const server = new WebSocketServerInterface({
 await server.connect();
 ```
 
-A `WebSocketClientInterface` then connects with the `ssl` option (or a `wss://`
-`url`) — the standard `WebSocket` API negotiates TLS from the scheme:
+A `WebSocketClientInterface` then connects with the `ssl` option (or a `wss://` `url`). The standard `WebSocket` API negotiates TLS from the scheme:
 
 ```js
 const client = new WebSocketClientInterface({
@@ -65,21 +60,17 @@ const client = new WebSocketClientInterface({
 await client.connect();
 ```
 
-The constructor validates the options the same way the Python reference does:
-enabling `ssl` requires **both** `certFile` and `keyFile`, and providing either
-without `ssl` is rejected (it would silently do nothing).
+The constructor validates the options the same way the Python reference does: when you enable `ssl`, the constructor requires **both** `certFile` and `keyFile`. When you provide either option without `ssl`, the constructor rejects the options (they do nothing without `ssl`).
 
-> When a reverse proxy such as Caddy or nginx terminates TLS in front of the
-> server, leave `ssl` off here and bind to a private or loopback address; the
-> proxy offers `wss://` to remote clients.
+> When a reverse proxy such as Caddy or nginx terminates TLS in front of the server, leave `ssl` off here and bind to a private or loopback address. The proxy offers `wss://` to remote clients.
 
-## What's included
+## What is included
 
 | Export | Interface id | Runtime deps | Notes |
 | --- | --- | --- | --- |
-| `WebSocketServerInterface` | `ws-server` | `ws` | Spawns a `WebSocketClientInterface` per accepted connection; server itself never carries packets |
+| `WebSocketServerInterface` | `ws-server` | `ws` | Spawns a `WebSocketClientInterface` per accepted connection. The server itself never carries packets |
 
-> Note: the interface registry in [`@reticulum/node`](../node/README.md) does **not** register `ws-server` (that would force it to depend on `ws`). Register it yourself with `registerInterface` if you want it in a schema enumeration.
+> Note: the interface registry in [`@reticulum/node`](../node/README.md) does **not** register `ws-server`. Registration makes `ws` a dependency of `@reticulum/node`. Register it yourself with `registerInterface` if you want it in a schema enumeration.
 
 ## License
 

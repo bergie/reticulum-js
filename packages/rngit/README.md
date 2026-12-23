@@ -2,9 +2,7 @@
 
 rngit (Reticulum Git) transport for [isomorphic-git](https://isomorphic-git.org/).
 
-Clone, fetch from and push to `rns://` Git remotes served by an
-[rngit](https://reticulum.network/manual/git.html) node — from Node.js,
-Deno, Bun or the browser.
+The client can clone, fetch from, and push to `rns://` Git remotes. An [rngit](https://reticulum.network/manual/git.html) node serves the remotes. The client runs on Node.js, Deno, Bun, or in the browser.
 
 ## Example: clone, commit, push
 
@@ -16,7 +14,7 @@ import { Reticulum } from "@reticulum/core";
 import { RngitClient, clone, push } from "@reticulum/rngit";
 
 // Connect to the mesh however your platform allows. Here: a local rnsd
-// shared instance, falling back to AutoInterface.
+// shared instance, with AutoInterface as the fallback.
 const rns = new Reticulum();
 const shared = await LocalClientInterface.connectToSharedInstance();
 if (shared) {
@@ -49,8 +47,7 @@ await git.commit({
 await push({ fs, dir: "./reticulum-js", ref: "main", client });
 ```
 
-The push requires `w` (write) permission for your Reticulum identity on
-the node — see the rngit node's access configuration.
+The push requires `w` (write) permission for your Reticulum identity on the node. See the rngit node's access configuration.
 
 Fetches pick up new commits the same way:
 
@@ -60,13 +57,11 @@ import { fetch } from "@reticulum/rngit";
 await fetch({ fs, dir: "./reticulum-js", client });
 ```
 
-And `RngitClient.deleteRef("refs/heads/…")` removes a remote ref
-(`/git/delete`).
+And `RngitClient.deleteRef("refs/heads/…")` removes a remote ref (`/git/delete`).
 
 ## Where the client identity lives
 
-With a `reticulum` instance backed by a storage adapter, the client
-identity persists between runs:
+When the `reticulum` instance uses a storage adapter, the client identity persists between runs:
 
 ```js
 import { FileStorageAdapter } from "@reticulum/node";
@@ -85,7 +80,4 @@ await clone({
 });
 ```
 
-See the [package changelog](./CHANGELOG.md) for the current
-implementation state, and the rngit section of the
-[Reticulum manual](https://reticulum.network/manual/rngit.html) for the
-node-side protocol.
+See the [package changelog](./CHANGELOG.md) for the current implementation state, and the rngit section of the [Reticulum manual](https://reticulum.network/manual/rngit.html) for the node-side protocol.

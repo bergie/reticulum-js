@@ -4,7 +4,7 @@ Node.js-only Reticulum interfaces and the interface registry, as a companion to 
 
 ## Why this package exists
 
-The `@reticulum/core` core must stay browser-safe (no `node:` specifiers, no external runtime dependencies). Several interfaces — TCP, the zero-config IPv6-multicast `AutoInterface`, the local shared-instance client, and the HTTP POST exchange server — are built on Node.js built-in modules (`node:net`, `node:dgram`, `node:http`, `node:crypto`, `node:fs`, `node:os`, `node:path`). They live here, in this companion, so importing `@reticulum/core` in a browser never pulls in Node builtins.
+The `@reticulum/core` core must stay browser-safe (no `node:` specifiers, no external runtime dependencies). Several interfaces are built on Node.js built-in modules (`node:net`, `node:dgram`, `node:http`, `node:crypto`, `node:fs`, `node:os`, `node:path`): TCP, the zero-config IPv6-multicast `AutoInterface`, the local shared-instance client, and the HTTP POST exchange server. They live here, in this companion, so importing `@reticulum/core` in a browser never pulls in Node builtins.
 
 ## Installation
 
@@ -39,7 +39,7 @@ if (shared) {
 }
 ```
 
-## What's included
+## What is included
 
 | Export | Interface id | Node builtins | Notes |
 | --- | --- | --- | --- |
@@ -50,9 +50,7 @@ if (shared) {
 
 ### Interface registry
 
-The registry aggregates every built-in interface — including the browser-safe
-ones from `@reticulum/core` — so a Node process can enumerate interfaces and look
-up their configuration schemas by id:
+The registry aggregates every built-in interface, including the browser-safe ones from `@reticulum/core`. A Node process can then enumerate interfaces and look up their configuration schemas by id:
 
 ```js
 import {

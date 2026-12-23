@@ -4,7 +4,7 @@ Node.js WebRTC support for [`@reticulum/core`](../core/README.md), backed by [we
 
 ## Why this package exists
 
-Node.js has no native `RTCPeerConnection`. The `@reticulum/core` core's WebRTC transport signaling ([`WebRTCSignaling`](../core/src/webrtc/signaling.js)) is dependency-injection-first: it accepts a `createPeerConnection` factory and only falls back to the browser global when one is omitted. In a browser that just works; in Node you need to supply a factory. This package supplies one, backed by werift — a pure-JavaScript WebRTC implementation with no native/C++ build (important for Termux/Android dev).
+Node.js has no native `RTCPeerConnection`. The `@reticulum/core` core's WebRTC transport signaling ([`WebRTCSignaling`](../core/src/webrtc/signaling.js)) is dependency-injection-first: it accepts a `createPeerConnection` factory and only falls back to the browser global when one is omitted. In a browser, this just works. In Node, you must supply a factory. This package supplies one. It uses werift, a pure-JavaScript WebRTC implementation with no native or C++ build (important for development on Termux and Android).
 
 ## Installation
 
@@ -35,11 +35,11 @@ await signaling.start();
 
 Once signaling opens a data channel with a peer, it wraps it in a `WebRTCInterface` and registers it with the transport as a high-bandwidth direct link. See the [WebRTC Transport document](../../documents/WebRTC%20Transport.md) for the cross-language wire format.
 
-## What's included
+## What is included
 
 | Export | Description |
 | --- | --- |
-| `createPeerConnection(config)` | Factory returning a werift `RTCPeerConnection`, duck-compatible with the shape the core expects |
+| `createPeerConnection(config)` | Factory that returns a werift `RTCPeerConnection`, duck-compatible with the shape the core expects |
 | `RTCPeerConnection` | Re-exported werift class |
 
 ## License
