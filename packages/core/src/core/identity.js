@@ -48,7 +48,7 @@ import {
  *   extension payload, when the announce carries a valid one.
  * @property {number|null} stampValue - Achieved fractional stamp value
  *   (RNS 1.6.0), when the announce carries a valid stamp.
- * @property {number|null} linkCost - The announce's signalled link request
+ * @property {number|null} linkCost - The announce's signaled link request
  *   stamp cost (RNS 1.6.0), when the extension payload parsed successfully.
  * @property {boolean} stampValidated - Whether the stamp met the required
  *   value. True for unstamped announces only when stamp checking is off.
@@ -117,7 +117,7 @@ export class Identity extends EventTarget {
    *
    * Fail-loud semantics: an identity *is* the node's cryptographic address, so
    * we never silently mint a fresh one over an existing key. Only a genuinely
-   * absent key file (the adapter returns `null`) leads to generation; a read
+   * absent key file (the adapter returns `null`) leads to generation. A read
    * error or an unusable/corrupt stored blob is surfaced to the operator
    * rather than quietly overwritten, which would break every peer that has
    * cached the old public key.
@@ -271,13 +271,13 @@ export class Identity extends EventTarget {
   /**
    * Create a new random identity.
    *
-   * RNS 1.6.0: pass `{ value }` to create a *stamped* identity — the X25519
+   * RNS 1.6.0: pass `{ value }` to create a *stamped* identity. The X25519
    * key is mined against the freshly generated Ed25519 signing key so
    * `SHA256(sig_pub ‖ x25519_pub)` meets the requested fractional stamp
    * value (Python `Identity.create_keys(value=…)`). Carries zero extra wire
-   * bytes; anyone holding the public key can verify the work.
+   * bytes, and anyone holding the public key can verify the work.
    * @param {Object} [options]
-   * @param {number} [options.value] - Target fractional stamp value; omit
+   * @param {number} [options.value] - Target fractional stamp value. Omit
    *   for an unstamped identity.
    * @returns {Promise<Identity>}
    */
@@ -349,7 +349,7 @@ export class Identity extends EventTarget {
    * Get the raw private key bytes.
    *
    * Matches upstream `RNS.Identity.get_private_key()`: 64 bytes =
-   * `X25519_priv(32) || Ed25519_priv(32)`, without the public halves — these
+   * `X25519_priv(32) || Ed25519_priv(32)`, without the public halves. These
    * are derived from the private scalars on load by
    * {@link Identity.fromPrivateKey}. Key files in this format are
    * interchangeable with Python Reticulum tooling.
@@ -386,8 +386,8 @@ export class Identity extends EventTarget {
   /**
    * Build an identity from a 64-byte private-key blob.
    *
-   * The input is **private key material only** — the first 32 bytes are the
-   * X25519 private key, the last 32 bytes the Ed25519 private key — and the
+   * The input is **private key material only**: the first 32 bytes are the
+   * X25519 private key, and the last 32 bytes are the Ed25519 private key. The
    * public keys are derived from them. This is the Python reference's
    * canonical format (`RNS.Identity.from_bytes` / `get_private_key`), so a
    * key file saved by Python Reticulum loads here directly.
@@ -440,12 +440,12 @@ export class Identity extends EventTarget {
    * Load an identity from raw bytes.
    *
    * Accepts both on-disk key formats:
-   *  - 64 bytes: `X25519_priv(32) || Ed25519_priv(32)` — the canonical format
-   *    shared with the Python reference (`get_private_key` / `from_bytes`);
+   *  - 64 bytes: `X25519_priv(32) || Ed25519_priv(32)`, the canonical format
+   *    shared with the Python reference (`get_private_key` and `from_bytes`).
    *    the public keys are derived from the private ones.
-   *  - 128 bytes: `X25519_priv || X25519_pub || Ed25519_priv || Ed25519_pub` —
-   *    the legacy reticulum-js export written before the format was aligned;
-   *    the embedded public halves are used as-is.
+   *  - 128 bytes: `X25519_priv || X25519_pub || Ed25519_priv || Ed25519_pub`,
+   *    the legacy reticulum-js export written before the format was aligned.
+   *    The embedded public halves are used as-is.
    * @param {Uint8Array} bytes 64 or 128 bytes of stored key material.
    * @returns {Promise<Identity|null>}
    */
@@ -697,8 +697,8 @@ export class Identity extends EventTarget {
    * Validates an announce exactly like the Python reference's
    * `validate_announce` (SPEC.md §4.5 steps 1-3).
    *
-   * Parses the announce body — branching on `contextFlag` so a ratchet-bearing
-   * announce shifts the signature 32 bytes deeper (§4.5 step 1) — verifies the
+   * Parses the announce body, branching on `contextFlag` so a ratchet-bearing
+   * announce shifts the signature 32 bytes deeper (§4.5 step 1). Verifies the
    * Ed25519 signature over the §4.2 `signed_data` (step 2), and recomputes the
    * destination hash from `(name_hash, public_key)` to confirm it matches the
    * outer packet header (step 3).
@@ -709,8 +709,8 @@ export class Identity extends EventTarget {
    * RNS 1.6.0 announce stamps: when the app_data ends with an 18-byte
    * extension payload (marker 0xC1 + flags + 14-byte stamp + fixed-point
    * link cost), the stamp is validated against `requiredStampValue` and, on
-   * success, stripped from the returned app_data — mirroring Python's
-   * `validate_announce`. The stamp, its fractional value and the signalled
+   * success, stripped from the returned app_data, mirroring Python's
+   * `validate_announce`. The stamp, its fractional value and the signaled
    * link cost are returned alongside the parsed fields. Signature
    * verification always covers the *original* app_data (extension payload
    * included), exactly like the reference.
@@ -721,7 +721,7 @@ export class Identity extends EventTarget {
    * @param {Object} [options]
    * @param {boolean} [options.checkStamps=true] - Parse and validate RNS 1.6.0
    *   announce stamps (`Transport.STAMPS_ENABLED` upstream, default on).
-   * @param {number} [options.requiredStampValue] - Required stamp value; the
+   * @param {number} [options.requiredStampValue] - Required stamp value. The
    *   Python reference takes this from the receiving interface's
    *   `destination_cost`, defaulting to `Transport.DESTINATION_COST` (23.5).
    * @param {boolean} [options.enforceStamps=false] - Reject announces without

@@ -141,7 +141,7 @@ export class Packet {
    * `Packet::get_hashable_part`.
    *
    * The masked flags byte (low nibble) is prefixed to the raw packet with the
-   * flags and hops bytes skipped — and, for HEADER_2, the 16-byte transport_id
+   * flags and hops bytes skipped, and (for HEADER_2) the 16-byte transport_id
    * as well (it is rewritten per hop, so it must not participate in the hash):
    *   HEADER_1: (flags & 0x0F) ‖ raw[2:]
    *   HEADER_2: (flags & 0x0F) ‖ raw[18:]

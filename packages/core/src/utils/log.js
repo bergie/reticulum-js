@@ -9,8 +9,8 @@
  * Log levels, following RNS conventions (the familiar `LOG_*` levels).
  *
  * Names, ordering and numeric values match the Python reference so that
- * `RETICULUM_LOG_LEVEL` / `setLogLevel` accept familiar names
- * (`ERROR`, `NOTICE`, `DEBUG`, …) and behave as Reticulum users expect.
+ * `RETICULUM_LOG_LEVEL` and `setLogLevel` accept familiar names
+ * (`ERROR`, `NOTICE`, `DEBUG`, and more) and behave as Reticulum users expect.
  *
  * @enum {number}
  */
@@ -43,7 +43,7 @@ const LEVEL_BY_NAME = new Map(
 /**
  * Reads an environment variable in a platform-neutral, dependency-free way.
  *
- * Works on Node (`process.env`) and Deno (`Deno.env`); returns `undefined`
+ * Works on Node (`process.env`) and Deno (`Deno.env`), and returns `undefined`
  * in browsers and other runtimes without an environment. Access is wrapped
  * so runtimes that throw on env access are treated as "unset".
  * @param {string} name
@@ -68,7 +68,7 @@ function readEnv(name) {
 }
 
 /**
- * Parses a log level from a name (case-insensitive, e.g. `"DEBUG"`) or a
+ * Parses a log level from a name (case-insensitive, for example `"DEBUG"`) or a
  * number. Out-of-range numbers are clamped to `[CRITICAL, EXTREME]`.
  * Unknown names fall back to `fallback`.
  * @param {string | number | undefined} value - name, number, or empty.
@@ -101,8 +101,8 @@ let logLevel = parseLogLevel(readEnv(LOG_LEVEL_ENV), DEFAULT_LOG_LEVEL);
 /**
  * Sets the active log level (the threshold above which messages are dropped).
  *
- * Accepts a {@link LogLevel} value, a level name, or a numeric level; see
- * {@link parseLogLevel}. Takes precedence over the `RETICULUM_LOG_LEVEL`
+ * Accepts a {@link LogLevel} value, a level name, or a numeric level, see
+ * {@link parseLogLevel}. It takes precedence over the `RETICULUM_LOG_LEVEL`
  * environment variable.
  * @param {number | string} level
  * @returns {void}
@@ -124,7 +124,7 @@ export function getLogLevel() {
  *
  * The default message level is {@link LogLevel.DEBUG}, so bare
  * `log("Mod", msg)` calls stay quiet unless the operator raises the
- * threshold to `DEBUG` (or higher). Call sites that should appear at the
+ * threshold to `DEBUG` (or higher). Call sites that must appear at the
  * default `NOTICE` verbosity pass an explicit level.
  *
  * @param {string} module - short tag identifying the emitting subsystem.

@@ -55,27 +55,27 @@ export const Allow = {
   NONE: 0x00,
   /** Accept any request that arrives on this Link, regardless of caller. */
   ALL: 0x01,
-  /** Accept iff the requester has identified AND their identity_hash is in `allowedList`. */
+  /** Accept if and only if the requester has identified, and their identity_hash is in `allowedList`. */
   LIST: 0x02,
 };
 
 /**
  * Server-side generator invoked to produce a RESPONSE value
  * (PROTOCOL-SPEC.md §11.2). The value it returns is msgpacked as element [1]
- * of `[request_id, response]`; returning `null`/`undefined` suppresses the
+ * of `[request_id, response]`. Returning `null` or `undefined` suppresses the
  * response.
  *
  * @callback RequestGenerator
  * @param {string} path - The registered path string.
  * @param {any} data - The application value from envelope element [2]
  *   (`null` for plain GETs, a `dict` for NomadNet form posts, a `list` for
- *   LXMF `/get` rounds, opaque `Uint8Array` blobs, …).
+ *   LXMF `/get` rounds, opaque `Uint8Array` blobs, and more).
  * @param {Uint8Array} requestId - 16-byte truncated hash of the REQUEST packet.
  * @param {import("./identity.js").Identity|null} remoteIdentity - The
- *   requester's long-term identity, set iff they called `link.identify()`.
+ *   requester's long-term identity, set if and only if they called `link.identify()`.
  * @param {number} requestTime - The requester's timestamp (envelope [0]).
  * @param {import("../transport/link.js").Link} link - The link the REQUEST
- *   arrived on; lets destination-scoped services correlate the link (e.g. an
+ *   arrived on. It lets destination-scoped services correlate the link (for example an
  *   LXMF propagation node flagging peer-sync transfers for admission
  *   control).
  * @returns {Promise<any>|any}
@@ -106,7 +106,7 @@ export const Allow = {
  * bug, §9.10) makes announces appear "far-future" and freezes the path table
  * against fresher entries from real-timestamped peers.
  *
- * @param {Uint8Array} randomBytes - Fresh random bytes; only the first 5 are used.
+ * @param {Uint8Array} randomBytes - Fresh random bytes. Only the first 5 are used.
  * @param {number} timestampSec - Unix seconds to embed in the trailing 5 bytes.
  * @returns {Uint8Array} 10-byte announce `random_hash`.
  */
@@ -159,16 +159,16 @@ function appDataEquals(a, b) {
  * @property {Uint8Array|null} [stamp] RNS 1.6.0 announce stamp, when the
  *   announce carried a valid 14-byte stamp in its extension payload.
  * @property {number|null} [stampValue] The stamp's achieved fractional value.
- * @property {number|null} [linkCost] The signalled link request stamp cost
- *   (`lr_cost`); callers planning outbound links recall this via
+ * @property {number|null} [linkCost] The signaled link request stamp cost
+ *   (`lr_cost`). Callers that plan outbound links recall this via
  *   `Transport.recallLinkCost`.
  */
 
 /**
  * Dispatched on a {@link Destination} each time one of its announces actually
- * goes on air — after the announce packet has been handed to the interface
+ * goes on air, after the announce packet has been handed to the interface
  * layer for broadcast. Covers manual `announce()` calls, `path?` answers and
- * periodic re-announce ticks alike; announces that were dropped before
+ * periodic re-announce ticks alike. Announces that were dropped before
  * broadcast (failed transmission, stale in-flight straggler) do not emit it.
  *
  * @event Destination#announced
@@ -181,7 +181,7 @@ function appDataEquals(a, b) {
  */
 
 /**
- * Represents a Reticulum destination — an addressable endpoint that can
+ * Represents a Reticulum destination: an addressable endpoint that can
  * announce, receive packets, encrypt/decrypt, and establish Links.
  * @extends EventTarget
  */
@@ -202,20 +202,21 @@ export class Destination extends EventTarget {
 
   /**
    * Default periodic re-announce interval. There is no protocol-mandated
-   * default for application destinations — the reference implementations'
+   * default for application destinations. The reference implementations'
    * transport-internal management announce cadences (2 h) and
    * interface-discovery cadences (6 h) are not what end-user destinations
    * announce at.
-   * PROTOCOL-SPEC.md §9.7 recommends 30–60 min for a desktop client and notes
-   * Sideband emits roughly every 30 min; 30 min keeps cached mesh paths fresh
+   * PROTOCOL-SPEC.md §9.7 recommends 30 to 60 min for a desktop client and notes
+   * Sideband emits roughly every 30 min. 30 min keeps cached mesh paths fresh
    * against transit-relay TTLs without dominating airtime.
    */
   static DEFAULT_ANNOUNCE_INTERVAL_MS = 30 * 60 * 1000;
 
   /**
-   * Floor below which a requested interval is clamped. PROTOCOL-SPEC.md §9.7:
-   * "AVOID < 60 s — short intervals trigger ingress rate limiting (§4.5 step
-   * 8) and burn ratchet-ring slots without benefit". Sub-minute intervals are
+   * Floor below which a requested interval is clamped. PROTOCOL-SPEC.md §9.7
+   * says to avoid intervals under 60 s, because short intervals trigger ingress
+   * rate limiting (§4.5 step 8) and burn ratchet-ring slots without benefit.
+   * Sub-minute intervals are
    * clamped to this value with a warning rather than rejected outright.
    */
   static MIN_ANNOUNCE_INTERVAL_MS = 60 * 1000;
@@ -243,7 +244,7 @@ export class Destination extends EventTarget {
     /**
      * Registered REQUEST handlers keyed by hex(`SHA-256(path)[:16]`)
      * (PROTOCOL-SPEC.md §11.3). The path string itself is never sent on the
-     * wire — only its 16-byte truncated hash — so a client must already know
+     * wire, only its 16-byte truncated hash, so a client must already know
      * the path to fetch the resource at it.
      * @type {Map<string, RequestHandler>}
      */
@@ -252,7 +253,7 @@ export class Destination extends EventTarget {
     /**
      * Per-destination `app_data` override (§4.5). When set it takes precedence
      * over `identity.appData` in announces, so destinations sharing an identity
-     * (e.g. `lxmf.delivery` and `lxmf.propagation`) can each advertise their
+     * (for example `lxmf.delivery` and `lxmf.propagation`) can each advertise their
      * own app_data.
      * @type {Uint8Array|null}
      */
@@ -281,7 +282,7 @@ export class Destination extends EventTarget {
     this._stampValue = null;
     /** @type {number|null} */
     this._stampTargetValue = null;
-    /** In-flight generation promise — Python `stamp_generation_lock`.
+    /** In-flight generation promise (Python `stamp_generation_lock`).
      * @type {Promise<void>|null} */
     this._stampGeneration = null;
     /** @type {number|null} */
@@ -350,15 +351,15 @@ export class Destination extends EventTarget {
   }
 
   /**
-   * Broadcasts a **path-response** announce — identical body to a regular
+   * Broadcasts a **path-response** announce, identical body to a regular
    * announce (§4.1) but with the outer packet's context byte set to
    * `PATH_RESPONSE = 0x0B` (§7.2.4). Emitted in answer to an inbound `path?`
    * request so the requester can learn a route back to us. The announce body
-   * validates identically under §4.5; only the context byte distinguishes it.
+   * validates identically under §4.5, and only the context byte distinguishes it.
    *
    * When called with the requesting PR's `tag`, the signed announce payload
    * is cached for {@link PR_TAG_WINDOW_SECS} seconds and retransmissions with the
-   * same tag reuse it — a path-response cache keeps PR floods from forcing a
+   * same tag reuse it. The path-response cache keeps PR floods from forcing a
    * fresh signature (and ratchet rotation) per retransmitted request.
    *
    * @param {Uint8Array|null} [tag] The `path?` request tag that triggered
@@ -390,13 +391,13 @@ export class Destination extends EventTarget {
 
   /**
    * Starts periodically re-announcing this destination so cached mesh paths
-   * stay fresh (PROTOCOL-SPEC.md §7.5 / §9.7 — "non-optional": without it,
+   * stay fresh (PROTOCOL-SPEC.md §7.5 and §9.7, "non-optional": without it,
    * transit relays evict the path within minutes and peers can no longer
    * reach you).
    *
    * The first announce fires immediately (so the destination becomes
    * reachable as soon as the loop starts), then repeats every `intervalMs`.
-   * Each tick emits an announce (context NONE); a failed tick is logged and
+   * Each tick emits an announce (context NONE). A failed tick is logged and
    * does not stop the loop. An announce whose cadence is superseded while it
    * is mid-flight (restart/stop) is dropped before broadcasting, so updating
    * the cadence never emits a straggler.
@@ -407,7 +408,7 @@ export class Destination extends EventTarget {
    *
    * `intervalMs` defaults to {@link DEFAULT_ANNOUNCE_INTERVAL_MS} and is
    * clamped to {@link MIN_ANNOUNCE_INTERVAL_MS} (sub-minute intervals trigger
-   * ingress rate limiting and waste airtime — §9.7).
+   * ingress rate limiting and waste airtime, see §9.7).
    *
    * @param {Object} [options]
    * @param {number} [options.intervalMs] Cadence in ms (clamped to the floor).
@@ -478,7 +479,7 @@ export class Destination extends EventTarget {
 
   /**
    * One periodic-announce tick. Errors are caught and logged so a transient
-   * failure (e.g. no interface attached yet) doesn't tear down the loop.
+   * failure (for example no interface attached yet) does not tear down the loop.
    * @private
    */
   async _scheduledAnnounce() {
@@ -520,7 +521,7 @@ export class Destination extends EventTarget {
 
   /**
    * Extension-payload flag byte (Python `Destination.get_ext_flags`).
-   * Reserved for future extension formats; always 0x00 in 1.6.0.
+   * Reserved for future extension formats, and always 0x00 in 1.6.0.
    * @returns {number}
    */
   getExtFlags() {
@@ -557,7 +558,7 @@ export class Destination extends EventTarget {
   }
 
   /**
-   * Sets the required link request stamp cost signalled in announces (Python
+   * Sets the required link request stamp cost signaled in announces (Python
    * `Destination.set_link_cost`). Zero disables link request stamping for
    * this destination. Clamped to `[0, Transport.LINK_COST_CAP]`.
    * @param {number} cost
@@ -588,14 +589,14 @@ export class Destination extends EventTarget {
    *
    * Restart tolerance mirrors the Python reference: before mining, the
    * owning Reticulum's persistor is consulted for a persisted stamp
-   * (`Stamps.load_destination_stamp`); a freshly mined stamp is stored back
-   * (`store_destination_stamp`). Without a storage adapter — or on a bare
-   * test layer without a persistor — the stamp stays memory-only.
+   * (`Stamps.load_destination_stamp`). A freshly mined stamp is stored back
+   * (`store_destination_stamp`). Without a storage adapter, or on a bare
+   * test layer without a persistor, the stamp stays memory-only.
    *
    * Mining dispatches through the installed stamp engine
-   * (`generateStamp(material, cost, { expandRounds: 0, size })` — Python
+   * (`generateStamp(material, cost, { expandRounds: 0, size })`, where Python
    * passes `expand_rounds=0, size=Identity.STAMPLENGTH`), so the proof-of-work
-   * search runs off the calling thread; only the fractional value lookup
+   * search runs off the calling thread, and only the fractional value lookup
    * (`Stamps.stamp_value` parity) executes here. The `expandRounds: 0` is
    * load-bearing: omitting it would mine against a 3000-round workblock no
    * validator accepts.
@@ -627,8 +628,8 @@ export class Destination extends EventTarget {
   }
 
   /**
-   * Loads, or mines and persists, the announce stamp — Python
-   * `Destination._await_stamp`'s locked body. Runs under the
+   * Loads, or mines and persists, the announce stamp (Python
+   * `Destination._await_stamp`'s locked body). Runs under the
    * {@link Destination#ensureStamp} generation gate so only one search is
    * ever in flight.
    * @returns {Promise<void>}
@@ -683,8 +684,8 @@ export class Destination extends EventTarget {
 
   /**
    * The owning Reticulum's persistor, when one is wired (real stacks pass
-   * the `Reticulum` instance as `interfaceLayer`). Null on bare test layers —
-   * stamps then run memory-only, as before persistence landed.
+   * the `Reticulum` instance as `interfaceLayer`). Null on bare test layers.
+   * Stamps then run memory-only, as before persistence landed.
    * @returns {import("../storage/persistor.js").Persistor|null}
    * @private
    */
@@ -734,15 +735,15 @@ export class Destination extends EventTarget {
    * Shared by {@link announce} (NONE) and {@link announcePathResponse}
    * (PATH_RESPONSE).
    *
-   * The periodic loop passes the generation token active when its tick fired;
-   * if the cadence has since been restarted or stopped, the in-flight announce
+   * The periodic loop passes the generation token active when its tick fired.
+   * If the cadence has since been restarted or stopped, the in-flight announce
    * aborts right before broadcasting so restart/stop never emit a straggler.
    * Direct ({@link announce} / {@link announcePathResponse}) callers omit it
    * and always emit.
    *
    * A tagged PATH_RESPONSE consults the {@link pathResponses} cache first and
    * reuses the cached payload when the tag was answered within
-   * {@link Destination.PR_TAG_WINDOW_SECS} seconds — the defence against PR floods
+   * {@link Destination.PR_TAG_WINDOW_SECS} seconds, the defense against PR floods
    * forcing a fresh signature (and ratchet rotation) per retransmission.
    * Generation from scratch otherwise, and a
    * fresh tagged response is cached.
@@ -961,7 +962,7 @@ export class Destination extends EventTarget {
    * The owned ratchet private-key ring is persisted (signed by this
    * destination's identity) so a restart can still decrypt messages encrypted
    * to prior ratchets. On the first run (no persisted ring) an initial key is
-   * generated immediately; otherwise the persisted ring is loaded and a fresh
+   * generated immediately. Otherwise the persisted ring is loaded and a fresh
    * key is rotated on the next announce. Inbound packets are decrypted
    * against the private ring before the long-term key.
    *
@@ -1034,7 +1035,7 @@ export class Destination extends EventTarget {
 
   /**
    * The backing storage adapter when one is bound (via the Reticulum interface
-   * layer), else null — ratchets then run memory-only (no restart tolerance).
+   * layer), else null. Ratchets then run memory-only (no restart tolerance).
    *
    * @returns {import("../storage/storage.js").StorageAdapter|null}
    * @private
@@ -1072,8 +1073,8 @@ export class Destination extends EventTarget {
 
   /**
    * Loads and validates the persisted owned ratchet ring for this destination.
-   * On success hydrates `this.ratchets` (newest first) and returns true; on any
-   * failure (absent / corrupt / bad signature) leaves `this.ratchets` untouched
+   * On success hydrates `this.ratchets` (newest first) and returns true. On any
+   * failure (absent, corrupt, or bad signature) it leaves `this.ratchets` untouched
    * and returns false.
    *
    * @returns {Promise<boolean>}
@@ -1269,15 +1270,15 @@ export class Destination extends EventTarget {
 
   /**
    * Creates an OUT destination from a known destination hash (work document
-   * #34) — dialing a peer whose destination hash the application learned
-   * through its own channels (e.g. an `rns://` URL) instead of from a stored
+   * #34). It dials a peer whose destination hash the application learned
+   * through its own channels (for example an `rns://` URL) instead of from a stored
    * {@link Identity}.
    *
    * The peer's public key is required to verify the LRPROOF during link
    * establishment (it is not carried on the wire, so a link request alone
    * cannot authenticate the responder), so the identity is hydrated from the
-   * transport's known-destinations cache; when unknown, a path request is
-   * sent and the peer's announce awaited — its announce carries the public
+   * transport's known-destinations cache. When unknown, a path request is
+   * sent and the peer's announce awaited. Its announce carries the public
    * key that proves the peer's identity during the link proof phase.
    *
    * @param {string} name
@@ -1381,7 +1382,7 @@ export class Destination extends EventTarget {
    * and sends the LINKREQUEST, registers the link with the transport, and
    * transitions to HANDSHAKE. This method then awaits `Link.whenActive()` so
    * that the returned link is fully established (LRPROOF validated, session
-   * keys derived) and ready to carry application DATA — e.g. it is safe to call
+   * keys derived) and ready to carry application DATA. For example, it is safe to call
    * `link.identify(...)` immediately on the resolved value.
    *
    * @returns {Promise<import('../transport/link.js').Link>}
@@ -1428,7 +1429,7 @@ export class Destination extends EventTarget {
   /**
    * Accepts an incoming LINKREQUEST and returns the established {@link Link},
    * or `null` when the request was malformed (bad payload size, unusable
-   * ephemeral keys) — mirroring the Python reference's validate_request.
+   * ephemeral keys), mirroring the Python reference's validate_request.
    * @param {import('./packet.js').Packet} packet
    * @param {import('../interfaces/base.js').Interface | null} [receivingInterface]
    * @returns {Promise<import("../transport/link.js").Link|null>}
@@ -1441,13 +1442,13 @@ export class Destination extends EventTarget {
    * Registers a server-side REQUEST handler for a path string
    * (PROTOCOL-SPEC.md §11.3, §11.4).
    *
-   * The path is hashed to `SHA-256(path)[:16]` and stored keyed by that hash;
+   * The path is hashed to `SHA-256(path)[:16]` and stored keyed by that hash.
    * the path string itself never appears on the wire. When a REQUEST arrives
    * on a Link whose responder destination is this one, `Link._handleRequest`
    * looks the handler up by the path hash, enforces the `allow` mode, and
    * invokes `responseGenerator` to produce the response value.
    *
-   * @param {string} path - Opaque path token (e.g. `"/page/index.mu"`).
+   * @param {string} path - Opaque path token (for example `"/page/index.mu"`).
    * @param {object} options
    * @param {RequestGenerator} options.responseGenerator - Produces the response value.
    * @param {Allow} [options.allow=Allow.ALL] - Authorization mode.
@@ -1488,7 +1489,7 @@ export class Destination extends EventTarget {
    *
    * For a CTX_NONE DATA packet addressed to a SINGLE destination we hold the
    * private key for, this also emits the regular PROOF receipt (§6.5) so the
-   * sender's `PacketReceipt` resolves — without it the sender retransmits
+   * sender's `PacketReceipt` resolves. Without it, the sender retransmits
    * indefinitely (and, on a link, the KEEPALIVE budget is exhausted).
    * @param {import('./packet.js').Packet} packet
    * @private
@@ -1597,8 +1598,8 @@ export class Destination extends EventTarget {
    *
    * @param {import('../core/packet.js').Packet} requestPacket
    * @param {import('../interfaces/base.js').Interface | null} [receivingInterface] -
-   *   Interface the LINKREQUEST arrived on; captured as the link's return
-   *   path (`Link.attachedInterface`). Callers should pass what they got from
+   *   Interface the LINKREQUEST arrived on, captured as the link's return
+   *   path (`Link.attachedInterface`). Callers must pass what they got from
    *   the `link_request` event (its `detail.receivingInterface` field).
    * @returns {Promise<import('../transport/link.js').Link|null>} The
    *   half-established link, or `null` when the request was malformed.
@@ -1825,7 +1826,7 @@ export class Destination extends EventTarget {
   /**
    * The cache maps this destination reads (ratchets) from: the transport's
    * instance-scoped caches of the attached interface layer (work doc #37).
-   * Standalone destinations (no layer) have no learned ratchets — `encrypt`
+   * Standalone destinations (no layer) have no learned ratchets, so `encrypt`
    * falls back to the long-term key, matching a destination that never heard
    * an announce.
    * @returns {{knownRatchets: Map<string, {ratchet: Uint8Array, received: number}>}|null}

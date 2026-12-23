@@ -27,11 +27,11 @@ import { Identity } from "./identity.js";
 export const ReceiptStatus = {
   /** Sent, awaiting the receiver's PROOF. */
   SENDING: 0,
-  /** PROOF received and validated — delivery confirmed. */
+  /** PROOF received and validated. Delivery confirmed. */
   DELIVERED: 1,
   /** Timed out or PROOF failed validation. */
   FAILED: 2,
-  /** Evicted from the registry (e.g. after resolution or culling). */
+  /** Evicted from the registry (for example after resolution or culling). */
   CULLED: 3,
 };
 
@@ -45,7 +45,7 @@ const PROOF_IMPLICIT_LENGTH = 64;
 export class PacketReceipt {
   /**
    * @param {Uint8Array} packetHash - 32-byte `SHA-256(get_hashable_part(packet))`.
-   * @param {Uint8Array} destinationHash - 16-byte destination the proved packet was sent to;
+   * @param {Uint8Array} destinationHash - 16-byte destination the proved packet was sent to,
    *   used to recall the verifying identity.
    * @param {Object} [callbacks]
    * @param {function(PacketReceipt): void|Promise<void>} [callbacks.delivered]
@@ -63,7 +63,7 @@ export class PacketReceipt {
     this.callbacks = callbacks;
     /**
      * Transport core owning this receipt's registry (work doc #37). Set by
-     * `TransportCore.trackReceipt`; routes registry removal and identity
+     * `TransportCore.trackReceipt`. It routes registry removal and identity
      * recall through the instance-scoped caches. A receipt without an owner
      * is not registered anywhere and cannot verify proofs.
      * @type {import("../transport/transport.js").TransportCore|null}
@@ -82,7 +82,7 @@ export class PacketReceipt {
 
   /**
    * Removes this receipt from its owner transport's instance-scoped registry
-   * (a no-op for untracked receipts — work doc #37).
+   * (a no-op for untracked receipts, work doc #37).
    * @private
    */
   _unregister() {
@@ -93,8 +93,8 @@ export class PacketReceipt {
 
   /**
    * Validates an inbound proof body (§6.5.1 / §6.5.5), dispatching purely on
-   * length. The verifying identity is recalled by {@link destinationHash} —
-   * the destination the original packet was addressed to — so receipt
+   * length. The verifying identity is recalled by {@link destinationHash} (the
+   * destination the original packet was addressed to), so receipt
    * creation never needs to thread the recipient identity through.
    *
    * @param {Uint8Array} proofData
@@ -184,7 +184,7 @@ export class PacketReceipt {
   /**
    * Resolves once the receipt reaches a terminal state, yielding the final
    * {@link ReceiptStatus} (`DELIVERED` or `FAILED`). Awaiting this is how a
-   * caller learns whether the receiver actually proved the packet — the
+   * caller learns whether the receiver actually proved the packet. The
    * transport's `startTimeout` guarantees settlement even when no PROOF ever
    * arrives. Resolves immediately for an already-settled receipt.
    *

@@ -58,8 +58,8 @@ export const PROCESSED_PRUNE_INTERVAL_SECS = 300;
 /**
  * Upper bound (ms) for waiting on an outbound propagation Resource transfer
  * (submit, peer-mesh sync). The JS Resource has no sender-side watchdog, so
- * without this a stalled receiver — a link kept ACTIVE by keepalive pongs
- * while its application never pulls parts — would hold the transfer buffers
+ * without this a stalled receiver (a link kept ACTIVE by keepalive pongs
+ * while its application never pulls parts) would hold the transfer buffers
  * and the link forever.
  */
 export const RESOURCE_TRANSFER_TIMEOUT_MS = 60_000;
@@ -75,11 +75,11 @@ export const DELIVERY_LIMIT = 1000;
 export const PROPAGATION_COST_MIN = 13;
 /** Standard propagation cost (KB) for a message transfer. */
 export const PROPAGATION_COST = 16;
-/** Flexible propagation cost (KB) — adjusted by back-pressure. */
+/** Flexible propagation cost (KB), adjusted by back-pressure. */
 export const PROPAGATION_COST_FLEX = 3;
 /** Per-peer peering cost (KB) for sync transfers. */
 export const PEERING_COST = 18;
-/** Maximum peering cost (KB) — a peer exceeding this is dropped. */
+/** Maximum peering cost (KB). A peer exceeding this is dropped. */
 export const MAX_PEERING_COST = 26;
 
 /** Sync strategy: sync only when explicitly requested (LXMPeer.STRATEGY_LAZY). */
@@ -107,7 +107,7 @@ export const PEER_ERROR_THROTTLED = 0xf6;
  * Default cap on concurrent inbound peer-sync transfers the propagation node
  * accepts before replying `ERROR_THROTTLED` (Python `LXMRouter
  * .MAX_INBOUND_SYNCS`). This is the node-side admission control that bounds
- * how much ingest work (and buffer) the node carries at once; the throttled
+ * how much ingest work (and buffer) the node carries at once. The throttled
  * peer postpones its next sync by {@link PN_STAMP_THROTTLE_SECS}.
  */
 export const MAX_INBOUND_SYNCS = 3;
@@ -174,9 +174,9 @@ export const FIELD_TELEMETRY_STREAM = 0x03;
 export const FIELD_ICON_APPEARANCE = 0x04;
 /** A list of attached files (§5.9.7). */
 export const FIELD_FILE_ATTACHMENTS = 0x05;
-/** Single embedded image — `[extension, image_bytes]` (§5.9.2). */
+/** Single embedded image: `[extension, image_bytes]` (§5.9.2). */
 export const FIELD_IMAGE = 0x06;
-/** Single embedded audio clip — `[mode_byte, audio_bytes]` (§5.9.3). */
+/** Single embedded audio clip: `[mode_byte, audio_bytes]` (§5.9.3). */
 export const FIELD_AUDIO = 0x07;
 /** Conversation thread ID (links related messages). */
 export const FIELD_THREAD = 0x08;
@@ -186,7 +186,7 @@ export const FIELD_COMMANDS = 0x09;
 export const FIELD_RESULTS = 0x0a;
 /** Group / channel association metadata. */
 export const FIELD_GROUP = 0x0b;
-/** Stamp ticket grant — `[expires_unix_seconds, ticket_bytes]` (§5.7). */
+/** Stamp ticket grant: `[expires_unix_seconds, ticket_bytes]` (§5.7). */
 export const FIELD_TICKET = 0x0c;
 /** Event-style payload (alert, state change). */
 export const FIELD_EVENT = 0x0d;
@@ -206,13 +206,13 @@ export const FIELD_COMMENT = 0x41;
 export const FIELD_CONTINUATION = 0x42;
 /** App-defined type identifier accompanying FIELD_CUSTOM_DATA. */
 export const FIELD_CUSTOM_TYPE = 0xfb;
-/** App-defined opaque data — meaning given by FIELD_CUSTOM_TYPE. */
+/** App-defined opaque data, with the meaning given by FIELD_CUSTOM_TYPE. */
 export const FIELD_CUSTOM_DATA = 0xfc;
 /** App-defined metadata alongside FIELD_CUSTOM_DATA. */
 export const FIELD_CUSTOM_META = 0xfd;
-/** Development / unstructured payload — not for production. */
+/** Development or unstructured payload, not for production. */
 export const FIELD_NON_SPECIFIC = 0xfe;
-/** Debug payload — not for production. */
+/** Debug payload, not for production. */
 export const FIELD_DEBUG = 0xff;
 
 // --- Audio modes for FIELD_AUDIO (§5.9.3) ---
@@ -256,11 +256,11 @@ export const AM_OPUS_HQ = 0x17;
 export const AM_OPUS_BROADCAST = 0x18;
 /** Opus lossless audio mode. */
 export const AM_OPUS_LOSSLESS = 0x19;
-/** Custom audio mode — client must inspect the data to determine codec. */
+/** Custom audio mode. The client must inspect the data to determine the codec. */
 export const AM_CUSTOM = 0xff;
 
 // --- Message renderer specifications for FIELD_RENDERER (§5.9.4) ---
-/** Plain text — no formatting. */
+/** Plain text, with no formatting. */
 export const RENDERER_PLAIN = 0x00;
 /** NomadNet Micron markup. */
 export const RENDERER_MICRON = 0x01;
@@ -270,17 +270,17 @@ export const RENDERER_MARKDOWN = 0x02;
 export const RENDERER_BBCODE = 0x03;
 
 // --- Reaction dict indices (value of FIELD_REACTION, §5.9.8) ---
-/** Bytes — full LXMessage.hash the reaction targets. */
+/** Bytes: the full LXMessage.hash the reaction targets. */
 export const REACTION_TO = 0x00;
-/** Bytes — the reaction content in UTF-8 encoding. */
+/** Bytes: the reaction content in UTF-8 encoding. */
 export const REACTION_CONTENT = 0x01;
 
 // --- Comment dict indices (value of FIELD_COMMENT) ---
-/** Bytes — full LXMessage.hash the comment is for. */
+/** Bytes: the full LXMessage.hash the comment is for. */
 export const COMMENT_FOR = 0x00;
 
 // --- Continuation dict indices (value of FIELD_CONTINUATION) ---
-/** Bytes — full LXMessage.hash this message continues. */
+/** Bytes: the full LXMessage.hash this message continues. */
 export const CONTINUATION_OF = 0x00;
 
 // --- Propagation-node metadata keys (§5.9.5) — unstable until LXMF 1.0.0 ---

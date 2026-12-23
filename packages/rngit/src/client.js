@@ -6,8 +6,8 @@
  * the reference `git-remote-rns` helper makes) over an identified Reticulum
  * Link:
  *
- * - `/git/list` — enumerate remote refs and the advertised HEAD.
- * - `/git/fetch` — request a `git bundle` of missing objects, honouring the
+ * - `/git/list`: enumerate remote refs and the advertised HEAD.
+ * - `/git/fetch`: request a `git bundle` of missing objects, honoring the
  *   client's `have` list for incremental (thin) transfers. Bundle replies
  *   arrive as Resources with response metadata (`IDX_RESULT_CODE`).
  *
@@ -59,7 +59,7 @@ export async function createBz2() {
     /**
      * The wasm module sizes its destination buffer from the input length
      * and fails with BZ_OUTBUFF_FULL whenever compression would expand
-     * the data (small incompressible payloads — git bundles among them).
+     * the data (small incompressible payloads, git bundles among them).
      * That is not an error for the Resource protocol: an expansion simply
      * means "send uncompressed", which is exactly what the caller falls
      * back to when `compress` output is not smaller than the input.
@@ -94,14 +94,14 @@ export async function createBz2() {
  *   used for link identification (required for the node to authorize
  *   requests). Defaults to `Identity.loadOrGenerate` on the instance storage.
  * @property {import("@reticulum/core/src/core/resource.js").Bzip2} [bz2]
- *   - Compression provider; defaults to the bundled wasm bzip2 adapter.
+ *   - Compression provider, and it defaults to the bundled wasm bzip2 adapter.
  * @property {import("@reticulum/core").Link} [link] - Pre-established,
  *   identified link to the rngit node. Skips mesh connect entirely.
  * @property {number} [pathTimeoutMs=30000] - Max time to learn the node's
  *   identity (announce recall).
  * @property {number} [requestTimeoutMs=300000] - Per-request timeout.
  * @property {number} [fetchTimeoutMs=7200000] - Timeout for `/git/fetch`
- *   requests; bundle transfers of large repositories over slow links can
+ *   requests, since bundle transfers of large repositories over slow links can
  *   legitimately take hours, so fetch defaults to a much longer ceiling
  *   than ordinary requests.
  * @property {number} [identifyDelayMs=150] - Pause after `identify()` so the
@@ -284,8 +284,8 @@ export class RngitClient {
    * of `bundle` and the node updates the ref directly.
    *
    * @param {object} request
-   * @param {string} request.ref - Full remote ref name (e.g.
-   *   `refs/heads/main`); the bundle records the same name.
+   * @param {string} request.ref - Full remote ref name (for example
+   *   `refs/heads/main`), and the bundle records the same name.
    * @param {Uint8Array} [request.bundle] - Bundle v2 bytes built by the
    *   caller.
    * @param {string} [request.sha] - Target object id for the direct
@@ -324,7 +324,7 @@ export class RngitClient {
   /**
    * Deletes a remote ref via `/git/delete`.
    *
-   * @param {string} ref - Full ref name (e.g. `refs/heads/feature`).
+   * @param {string} ref - Full ref name (for example `refs/heads/feature`).
    * @returns {Promise<void>}
    * @throws {RngitStatusError} on a non-zero status reply.
    */

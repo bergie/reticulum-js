@@ -11,13 +11,13 @@
  * larger than a page goes alone.
  *
  * A page is taken off the queue only when the Resource that carries it is
- * proven (§3.5); if it is not proven the items stay queued, at the front.
+ * proven (§3.5). If it is not proven the items stay queued, at the front.
  * The same holds for the live-delivery path (§3.4): the node queues an item
  * when its push is not confirmed.
  *
  * Limits (§10): for one device, as many entries as its tier allows (256, or
- * 1024 for a VIP); 4096 in all. When a device's queue is full its oldest
- * entry is dropped; when the whole queue is full, the oldest entry of the
+ * 1024 for a VIP), and 4096 in all. When a device's queue is full its oldest
+ * entry is dropped, and when the whole queue is full, the oldest entry of the
  * device that holds the most is dropped.
  */
 
@@ -30,7 +30,7 @@ import { GLOBAL_QUEUE_LIMIT, QUEUE_ENTRY_EXPIRY_SECS } from "./constants.js";
  *   restoration, §3.5 "at the front").
  * @property {string} deviceHex - The Device Address (hex).
  * @property {Uint8Array} channelHash - Channel hash or Distro Address.
- * @property {Uint8Array} item - The item bytes (a post; a Distro message
+ * @property {Uint8Array} item - The item bytes (a post, or a Distro message
  *   later).
  * @property {number} enqueued - Unix seconds of enqueueing (§10: 7 days).
  */
@@ -63,7 +63,7 @@ export class DeferredQueue {
   /**
    * Queues an item for a device under a channel, applying the device's tier
    * limit and the whole-queue cap (§10). Always enqueues: when the device's
-   * queue is full its oldest entry is dropped; when the whole queue is full,
+   * queue is full its oldest entry is dropped, and when the whole queue is full,
    * the oldest entry of the device that holds the most is dropped.
    *
    * @param {Uint8Array} deviceAddress - 16-byte Device Address.
@@ -110,7 +110,7 @@ export class DeferredQueue {
   /**
    * Builds one pull page for a device and channel: the oldest entries first,
    * up to `maxItems` items and `maxBytes` of packed answer (§3.5). Returns
-   * `null` when nothing is queued. The page is NOT removed; the caller
+   * `null` when nothing is queued. The page is NOT removed. The caller
    * confirms it (on the Resource's proof) with {@link confirmTake}, or puts
    * it back at the front with {@link releaseTo}.
    *
@@ -211,7 +211,7 @@ export class DeferredQueue {
   }
 
   /**
-   * How many entries wait for a device under each channel/Distro — hello
+   * How many entries wait for a device under each channel or Distro, for hello
    * answer list 4 (§3.2), ordered by first-queued.
    *
    * @param {Uint8Array} deviceAddress
@@ -254,8 +254,8 @@ export class DeferredQueue {
 
   /**
    * Removes every entry queued for a device. Used only where the standard
-   * says a queue ends with its device (never on unsubscribe/forget — §3.5,
-   * §3.6: nothing queued is deleted).
+   * says a queue ends with its device (never on unsubscribe or forget, per
+   * §3.5 and §3.6, so nothing queued is deleted).
    *
    * @param {Uint8Array} deviceAddress
    * @returns {number}
@@ -271,7 +271,7 @@ export class DeferredQueue {
   }
 
   /**
-   * Serializes to plain records (persistence is a runner concern); entries
+   * Serializes to plain records (persistence is a runner concern), and entries
    * come out in enqueue order per (device, channel).
    *
    * @returns {Array<{ deviceHex: string, channelHash: Uint8Array, item: Uint8Array, enqueued: number }>}
@@ -325,7 +325,7 @@ export class DeferredQueue {
 
   /**
    * 7-day entry expiry (§10). Entries leave the queue when pulled or when
-   * they expire; nothing else removes them.
+   * they expire, and nothing else removes them.
    *
    * @param {number} [now] Unix seconds override.
    * @returns {{ expired: number }}
@@ -408,7 +408,7 @@ export class DeferredQueue {
 
 /**
  * The packed size of a pull-page answer `[true, [post…], more]` for the
- * items taken so far — items counted as msgpack packs them (§3.5).
+ * items taken so far, with items counted as msgpack packs them (§3.5).
  *
  * @param {Uint8Array[]} taken
  * @returns {number}

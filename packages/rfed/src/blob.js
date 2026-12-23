@@ -4,8 +4,8 @@
  *
  * A channel message is a propagation-style LXMF message wrapped in the RTID
  * source-identity prelude, then EC-encrypted to the channel identity. The
- * resulting `inner_blob` is what rfed stores, syncs, and fans out verbatim —
- * rfed never decrypts or inspects it.
+ * resulting `inner_blob` is what rfed stores, syncs, and fans out verbatim.
+ * Rfed never decrypts or inspects it.
  *
  * Layered wire format (`RFed/SPEC.md` "CANONICAL WIRE FORMAT"):
  * ```
@@ -15,12 +15,12 @@
  * rfed_payload= channel_hash(16) ‖ inner_blob ‖ stamp(32)
  * ```
  *
- * `source_hash` is the sender's `lxmf.delivery` **destination** hash —
- * `truncated_hash(name_hash("lxmf.delivery") ‖ identity_hash)` — NOT the bare
+ * `source_hash` is the sender's `lxmf.delivery` **destination** hash, that is,
+ * `truncated_hash(name_hash("lxmf.delivery") ‖ identity_hash)`, NOT the bare
  * identity hash. Integrity is the LXMF Ed25519 signature. The channel private
- * key alone does **not** protect Reticulum's known-destinations cache — it is
- * derived from the channel name, so anyone who knows the name holds it — so
- * receivers MUST verify the prelude key binds to `source_hash` (its
+ * key alone does **not** protect Reticulum's known-destinations cache, because
+ * the key is derived from the channel name, so anyone who knows the name holds it.
+ * Receivers MUST verify the prelude key binds to `source_hash` (its
  * `lxmf.delivery` destination hash equals `source_hash`) before remembering
  * it (RFed/SPEC.md, "Key binding").
  */
@@ -41,7 +41,7 @@ const PRELUDE_LENGTH = MAGIC_LENGTH + PUBLIC_KEY_LENGTH; // 68
 /**
  * Wraps an LXMF message into a rfed channel SEND payload.
  *
- * The LXMF message is serialised (signed by `senderIdentity`), the RTID
+ * The LXMF message is serialized (signed by `senderIdentity`), the RTID
  * prelude + sender public key are prepended to the LXMF tail, the whole thing
  * is EC-encrypted to the channel identity, and the channel hash + optional PoW
  * stamp are framed around it.
@@ -56,11 +56,11 @@ const PRELUDE_LENGTH = MAGIC_LENGTH + PUBLIC_KEY_LENGTH; // 68
  * @param {Identity} opts.senderIdentity - Sender's Identity (signs the LXMF
  *   message and supplies the prelude public key).
  * @param {Uint8Array} opts.senderLxmDeliveryHash - Sender's `lxmf.delivery`
- *   destination hash (16 bytes) — the LXMF `source_hash`.
+ *   destination hash (16 bytes), the LXMF `source_hash`.
  * @param {Message} opts.lxmMessage - LXMF message to wrap. `content`/`fields`
- *   are read here; addressing is overwritten per the spec.
+ *   are read here, and addressing is overwritten per the spec.
  * The v3 post is the inner blob alone (posts are opaque `bin` to the node,
- * §4.2); the stamp is a separate `/channel/publish` field the device makes
+ * §4.2), and the stamp is a separate `/channel/publish` field the device makes
  * over `channel(16) ‖ post` (§4.2), so the wrapper carries no stamp.
  * @returns {Promise<{ channelHash: Uint8Array,
  *   channelDeliveryHash: Uint8Array, innerBlob: Uint8Array }>}
@@ -97,14 +97,14 @@ export async function wrapChannelMessage({
 /**
  * Wraps an arbitrary (non-LXMF) payload into a rfed channel SEND payload.
  *
- * Like {@link wrapChannelMessage} but skips LXMF serialisation entirely. The
+ * Like {@link wrapChannelMessage} but skips LXMF serialization entirely. The
  * plaintext is just the RTID prelude (magic + sender public key) followed by
- * the raw payload bytes — the application payload is self-describing and
- * self-authenticating (e.g. a Dacar delta carries its own issuer hash, Ed25519
+ * the raw payload bytes. The application payload is self-describing and
+ * self-authenticating (for example a Dacar delta carries its own issuer hash, Ed25519
  * signature, and timestamp), so the LXMF destination/source/signature framing
  * is redundant and only wastes MTU.
  *
- * Wire format (`RFed/SPEC.md` "CANONICAL WIRE FORMAT"; the inner_blob is
+ * Wire format (`RFed/SPEC.md` "CANONICAL WIRE FORMAT", with the inner_blob
  * opaque to the node):
  * ```
  * plaintext   = "RTID"(4) ‖ sender_identity_pub(64) ‖ payload
@@ -114,13 +114,13 @@ export async function wrapChannelMessage({
  *
  * The RTID prelude is retained so the message is identifiable as a rfed
  * channel message and the sender identity is recoverable by subscribers. The
- * node treats `inner_blob` opaquely — it never decrypts or inspects it — so
+ * node treats `inner_blob` opaquely (it never decrypts or inspects it), so
  * this is fully compatible with both the Rust and JS rfed nodes. Only
  * subscribers holding the channel private key can recover the payload.
  *
  * Integrity is the application's responsibility: the channel EC gate ensures
- * only authorised subscribers can produce a valid `inner_blob`, but the
- * payload itself should carry its own authentication (e.g. an embedded
+ * only authorized subscribers can produce a valid `inner_blob`, but the
+ * payload itself must carry its own authentication (for example an embedded
  * Ed25519 signature) since rfed does not verify it.
  *
  * @param {Object} opts
@@ -130,7 +130,7 @@ export async function wrapChannelMessage({
  *   prelude public key).
  * @param {Uint8Array} opts.payload - Raw application payload.
  * @param {number|null} [opts.stampCost=null] - rfed PoW cost. `null` or `0`
- * The v3 post is the inner blob alone (§4.2); the stamp is a separate
+ * The v3 post is the inner blob alone (§4.2), and the stamp is a separate
  * `/channel/publish` field (§4.2), so the wrapper carries no stamp.
  * @returns {Promise<{ channelHash: Uint8Array, innerBlob: Uint8Array }>}
  */
@@ -159,7 +159,7 @@ export async function wrapRawChannelMessage({
  * The prelude key is **bound** to the message before anything is remembered:
  * the key's own `lxmf.delivery` destination hash must equal the `source_hash`
  * taken verbatim from the LXMF tail, or the post is rejected and nothing is
- * cached (RFed/SPEC.md "Key binding" — without it, anyone who knows the
+ * cached (RFed/SPEC.md "Key binding". Without this check, anyone who knows the
  * channel name could overwrite a contact's cached key). The returned
  * `signatureValid` is then the integrity check of the accepted post: a forged
  * `sender_identity_pub` produces a signature mismatch.
@@ -257,10 +257,10 @@ export async function unwrapChannelMessage({
  * and returns the remaining bytes as the application payload. The sender
  * identity is derived from the prelude public key.
  *
- * The channel EC gate is the authorisation check: only a subscriber holding
+ * The channel EC gate is the authorization check: only a subscriber holding
  * the channel private key can produce an `inner_blob` that decrypts to a valid
  * RTID prelude. Integrity of the payload itself is the application's
- * responsibility (e.g. verify an embedded signature) — rfed does not inspect
+ * responsibility (for example verify an embedded signature), and rfed does not inspect
  * it.
  *
  * @param {Object} opts

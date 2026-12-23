@@ -7,7 +7,7 @@
  *
  * Depends on `@reticulum/core` for the RNS stack (destinations, packets,
  * links, resources). For the leanest possible graph, import a single symbol
- * from its module file (e.g. `@reticulum/lxmf/src/message.js`) — importing
+ * from its module file (for example `@reticulum/lxmf/src/message.js`). Importing
  * from this barrel pulls in every LXMF module.
  */
 
@@ -19,7 +19,7 @@ export {
   parseAnnounceAppData,
   parsePropagationNodeAppData,
 } from "./announce_data.js";
-/** LXMF protocol constants (`fields`, `states`, `OPORTUNISTIC_*`, …). */
+/** LXMF protocol constants (`fields`, `states`, `OPORTUNISTIC_*`, and more). */
 export * as LXMFConstants from "./constants.js";
 export { Message as LXMessage } from "./message.js";
 export { MessageStore } from "./message_store.js";

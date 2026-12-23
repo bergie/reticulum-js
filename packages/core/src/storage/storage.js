@@ -5,29 +5,29 @@
  *
  * A single async key/value interface, backend-agnostic. The user supplies the
  * backend (file-on-disk for Node via `@reticulum/node`, IndexedDB for the
- * browser, or {@link MemoryStorageAdapter} for tests / ephemeral nodes); the
+ * browser, or {@link MemoryStorageAdapter} for tests and ephemeral nodes). The
  * core layer owns msgpack (de)serialization of the values, which are always
  * opaque `Uint8Array`.
  *
  * The KV shape (`get/set/delete/keys`, namespaced by string) is already
- * consumed by `InterfaceDiscovery` (`src/transport/discovery.js`); this module
+ * consumed by `InterfaceDiscovery` (`src/transport/discovery.js`). This module
  * formalizes the typedef and ships a reference in-memory backend. Secret
  * key material uses dedicated single-blob slots: the local Identity's private
- * key via `loadKey`/`saveKey` (consumed by `Identity.loadOrGenerate`), and each
+ * key via `loadKey` and `saveKey` (consumed by `Identity.loadOrGenerate`), and each
  * local destination's owned ratchet private-key ring via
- * `loadOwnedRatchets`/`saveOwnedRatchets` (consumed by `Destination`) — both
- * MUST be stored owner-only. The namespaced KV is used for learned peers,
+ * `loadOwnedRatchets` and `saveOwnedRatchets` (consumed by `Destination`).
+ * Both MUST be stored owner-only. The namespaced KV is used for learned peers,
  * ratchet rings and path entries.
  */
 
 /**
- * Platform-neutral async key/value persistence. Values are opaque bytes; the
+ * Platform-neutral async key/value persistence. Values are opaque bytes, and the
  * core layer owns (de)serialization (msgpack).
  *
  * Backends:
- *  - {@link MemoryStorageAdapter} — in-memory, for tests and ephemeral nodes.
- *  - `FileStorageAdapter` (`@reticulum/node`) — one file per record on disk.
- *  - `IndexedDBStorageAdapter` (browser, user-supplied) — one object store per
+ *  - {@link MemoryStorageAdapter}: in-memory, for tests and ephemeral nodes.
+ *  - `FileStorageAdapter` (`@reticulum/node`): one file per record on disk.
+ *  - `IndexedDBStorageAdapter` (browser, user-supplied): one object store per
  *    namespace.
  *
  * @typedef {Object} StorageAdapter
@@ -37,11 +37,11 @@
  *   Identity's private-key blob.
  * @property {(destHashHex: string) => Promise<Uint8Array|null>} loadOwnedRatchets
  *   Loads this node's own ratchet private-key ring for a destination (secret
- *   material — backends MUST store it with identity-key-grade, owner-only
+ *   material. Backends MUST store it with identity-key-grade, owner-only
  *   permissions), or null when absent.
  * @property {(destHashHex: string, bytes: Uint8Array) => Promise<void>} saveOwnedRatchets
  *   Persists this node's own ratchet private-key ring for a destination
- *   (secret material — owner-only permissions).
+ *   (secret material, owner-only permissions).
  * @property {(namespace: string, key: string) => Promise<Uint8Array|null>} get
  *   Reads one record, or null when absent.
  * @property {(namespace: string, key: string, value: Uint8Array) => Promise<void>} set
@@ -55,13 +55,13 @@
 /**
  * Record namespaces used by the core persistence layer (work doc #16).
  *
- *  - `identities` — learned peer identities (the transport's instance
- *    cache entries; the 4-element `[timestamp, packet_hash, public_key,
+ *  - `identities`: learned peer identities (the transport's instance
+ *    cache entries, in the 4-element `[timestamp, packet_hash, public_key,
  *    app_data]` msgpack-array form of microReticulum's
  *    `Persistence::IdentityEntry`).
- *  - `ratchets` — per-destination ratchet rings (arrays of X25519 pubs).
- *  - `paths` — transport path-table entries (next-hop routes).
- *  - `stamps` — mined one-shot destination announce stamps (RNS 1.6.0;
+ *  - `ratchets`: per-destination ratchet rings (arrays of X25519 pubs).
+ *  - `paths`: transport path-table entries (next-hop routes).
+ *  - `stamps`: mined one-shot destination announce stamps (RNS 1.6.0.
  *    Python keeps the same records as files under `storage/stamps/*.dstamp`).
  *
  * @enum {string}
@@ -75,7 +75,7 @@ export const StorageNamespace = {
 
 /**
  * Reference in-memory `StorageAdapter`. Records are kept in nested Maps keyed
- * by `namespace → key`. Useful for tests, ephemeral nodes, and as the behaviour
+ * by `namespace → key`. Useful for tests, ephemeral nodes, and as the behavior
  * spec for real backends.
  *
  * Reads return a fresh copy (matching file/IndexedDB backends, which never hand

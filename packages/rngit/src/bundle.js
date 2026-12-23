@@ -12,7 +12,7 @@
  * # v2 git bundle\n            (or "# v3 git bundle\n")
  * @object-format=sha256\n      (v3 capabilities, optional)
  * <sha> <refname>\n            (refs carried by the bundle)
- * -<sha> <message>\n           (prerequisites, optional — thin bundles)
+ * -<sha> <message>\n           (prerequisites, optional, for thin bundles)
  * \n                           (header terminator)
  * <packfile bytes>             ("PACK…" through the SHA-1 trailer)
  * ```
@@ -96,7 +96,7 @@ export function parseBundle(data) {
 }
 
 /**
- * Builds a valid packfile containing zero objects — the answer to an
+ * Builds a valid packfile containing zero objects: the answer to an
  * upload-pack request when every wanted object is already available to the
  * client (rngit's "empty bundle" reply).
  *

@@ -71,8 +71,8 @@ export function hdlcUnescape(data) {
  * Creates a TransformStream for HDLC framing (Packets -> Bytes).
  *
  * When `sealRaw` is provided (an interface's
- * {@link import("../interfaces/base.js").Interface#_sealRaw}), the serialised
- * bytes are IFAC-sealed before framing — the byte-level equivalent of the
+ * {@link import("../interfaces/base.js").Interface#_sealRaw}), the serialized
+ * bytes are IFAC-sealed before framing, the byte-level equivalent of the
  * transport transmit hook.
  * @param {((raw: Uint8Array) => Promise<Uint8Array>) | null} [sealRaw] -
  *   Optional async IFAC seal hook.
@@ -106,19 +106,19 @@ export function createHdlcFramerStream(sealRaw = null) {
  * The accumulated in-progress frame is bounded by `maxFrameSize`: if a peer
  * sends a continuous run of non-FLAG bytes (or opens a frame and never closes
  * it) the buffer is dropped once it exceeds the cap and the unframer resyncs
- * on the next FLAG — the same twice-the-hardware-MTU bound the reference TCP
+ * on the next FLAG, the same twice-the-hardware-MTU bound the reference TCP
  * interfaces use. The default (2 × 262144) comfortably admits any legitimate
  * frame while preventing unbounded memory growth on a stream-oriented
  * interface.
  *
  * When `openRaw` is provided (an interface's
  * {@link import("../interfaces/base.js").Interface#_openRaw}), each unframed
- * frame is IFAC-verified/unsealed before deserialisation, and frames that
+ * frame is IFAC-verified and unsealed before deserialization, and frames that
  * fail verification (or violate the flag-presence rules) are silently
- * dropped — the byte-level equivalent of the transport inbound hook.
+ * dropped, the byte-level equivalent of the transport inbound hook.
  * @param {typeof import('../core/packet.js').Packet} packetClass
  * @param {((raw: Uint8Array) => Promise<Uint8Array | null>) | null} [openRaw]
- *   - Optional async IFAC open hook; return `null` to drop the frame.
+ *   - Optional async IFAC open hook, which returns `null` to drop the frame.
  * @param {number} [maxFrameSize=524288] - Maximum bytes accumulated between
  *   flags before the in-progress frame is dropped and the unframer resyncs.
  * @returns {TransformStream}

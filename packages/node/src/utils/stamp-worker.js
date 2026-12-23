@@ -7,9 +7,9 @@
  *   stamp searches never block the host application's event loop.
  *
  *   Protocol: each request is `{ id, op, args }` where `op` is "workblock"
- *   or "generate"; the response is `{ id, result }` or `{ id, error }`. For
+ *   or "generate", and the response is `{ id, result }` or `{ id, error }`. For
  *   "generate", args are `(material, stampCost, options)` where options is
- *   the {@link GenerateStampOptions} object (`expandRounds`, `size`) — the
+ *   the {@link GenerateStampOptions} object (`expandRounds`, `size`). The
  *   engine strips any `signal` before posting, since it cannot be cloned.
  */
 

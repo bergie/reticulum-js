@@ -8,7 +8,7 @@
  * (§4.1: "wake me for a post I could not be given live").
  *
  * A subscription ends 30 days after the device's last hello at the node
- * (§10); the hello is the one thing that renews it, and it renews all of a
+ * (§10). The hello is the one thing that renews it, and it renews all of a
  * device's registrations at once (§10). A subscription that ends deletes
  * nothing that is queued (§3.5, §10): a pull hands it over whatever the
  * device still has registered here.
@@ -100,7 +100,7 @@ export class SubscriptionTable {
   }
 
   /**
-   * A device's channels here, each with its wake flag — hello answer list 1
+   * A device's channels here, each with its wake flag, for hello answer list 1
    * (§3.2).
    *
    * @param {Uint8Array} deviceAddress

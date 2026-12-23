@@ -16,7 +16,7 @@ import { RemoteUrlError, toPlaceholderHttpUrl } from "./url.js";
 
 /**
  * Resolves the effective remote URL for a wrapper invocation: an explicit
- * `url` option wins; otherwise the named remote's configured URL is read
+ * `url` option wins, and otherwise the named remote's configured URL is read
  * (and must be an `rns://` URL).
  *
  * @param {{ fs: any, gitdir: string, url?: string, remote?: string }} options

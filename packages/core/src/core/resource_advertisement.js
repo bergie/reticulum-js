@@ -15,7 +15,7 @@ import { MicroMsgPack } from "../utils/msgpack.js";
  * bit 3 : u — is_request  (Resource carries a Link REQUEST body)
  * bit 4 : p — is_response (Resource carries a Link RESPONSE body)
  * bit 5 : x — has_metadata
- * bit 6 : a — app_flag    (RNS 1.6.0: application signalling)
+ * bit 6 : a — app_flag    (RNS 1.6.0: application signaling)
  * ```
  *
  * @enum {number}
@@ -31,11 +31,11 @@ export const ResourceFlag = {
 };
 
 /**
- * Represents a RESOURCE_ADV — the advertisement that opens a Resource transfer.
+ * Represents a RESOURCE_ADV: the advertisement that opens a Resource transfer.
  *
  * The wire form is a single msgpack map (PROTOCOL-SPEC.md §10.4). The byte
  * fields (`h`, `r`, `o`, `m`, `q`) MUST be msgpack `bin`, not
- * arrays — encoding them via `Array.from(...)` produces a msgpack array and
+ * arrays. Encoding them via `Array.from(...)` produces a msgpack array and
  * silently breaks Python interop. Keys are emitted in a fixed order so the
  * packed bytes are deterministic.
  *

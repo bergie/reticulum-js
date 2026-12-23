@@ -9,17 +9,17 @@
  * file path*, so an install tree with two physical copies of
  * `@reticulum/core` (a stale hoisted copy plus npm-nested copies, which npm
  * produces whenever a hoisted version stops satisfying a semver range) runs
- * two module instances with two divergent caches — the transport ingests
+ * two module instances with two divergent caches, so the transport ingests
  * announces into one copy while a dependent package reads a forever-empty
- * cache from the other ("split-brain"; see work doc #37 for the production
+ * cache from the other ("split-brain", see work doc #37 for the production
  * outage this caused).
  *
  * The fix is instance scoping: a `TransportCore` owns its caches, dependents
  * reach them through the `Reticulum` instance they already hold
  * (`rns.transport.recallIdentity(…)`), and module duplication becomes
- * harmless — two copies of an ESM class with no class-level mutable state
- * share everything through the instance. The former class statics are gone;
- * each `IdentityCache` owns fresh maps by default, so two `Reticulum`
+ * harmless. Two copies of an ESM class with no class-level mutable state
+ * share everything through the instance. The former class statics are gone.
+ * Each `IdentityCache` owns fresh maps by default, so two `Reticulum`
  * instances in one process are fully isolated unless they deliberately
  * share a cache.
  *
@@ -27,7 +27,7 @@
  * companion self-check: each physical copy of the package gets its own
  * token value, so a dependent package holding a `Reticulum` instance can
  * compare its own token against the instance's and warn loudly on a
- * mismatch — catching a fragmented install at first boot instead of
+ * mismatch, catching a fragmented install at first boot instead of
  * through field debugging.
  */
 
@@ -41,8 +41,8 @@ import { LogLevel, log } from "../utils/log.js";
  * by resolved file path, so two physical copies evaluate this module twice
  * and get distinct tokens). Dependent packages compare the token they were
  * bundled with against a `Reticulum` instance's token
- * ({@link Reticulum#coreInstanceToken}); a mismatch means two module copies
- * share the process — see {@link warnIfFragmented}.
+ * ({@link Reticulum#coreInstanceToken}), and a mismatch means two module copies
+ * share the process. See {@link warnIfFragmented}.
  *
  * @type {object}
  */
@@ -50,7 +50,7 @@ export const CORE_INSTANCE_TOKEN = {};
 
 /**
  * The caches owned by one `TransportCore` instance. Constructed with the
- * legacy static maps by default (see the module description); pass explicit
+ * legacy static maps by default (see the module description). Pass explicit
  * maps for hard isolation.
  */
 export class IdentityCache {
@@ -63,7 +63,7 @@ export class IdentityCache {
    * @param {Map<string, import("../core/packet_receipt.js").PacketReceipt>} [options.receipts]
    *   Defaults to a fresh map.
    * @param {object} [options.instanceToken] Identity token of the module
-   *   copy that created this cache; defaults to {@link CORE_INSTANCE_TOKEN}
+   *   copy that created this cache, and it defaults to {@link CORE_INSTANCE_TOKEN}
    *   of this copy.
    */
   constructor({
@@ -101,19 +101,19 @@ let _warnedPairs = null;
 
 /**
  * Warns (once per token pair) when the module copy a dependent package was
- * bundled with differs from the copy that created a `Reticulum` instance —
- * i.e. the install tree contains two physical copies of `@reticulum/core`
- * (the npm nesting / stale-hoist layout). With the instance-scoped caches
+ * bundled with differs from the copy that created a `Reticulum` instance.
+ * That is, the install tree contains two physical copies of `@reticulum/core`
+ * (the npm nesting and stale-hoist layout). With the instance-scoped caches
  * this is *not* fatal anymore (state converges through the shared
  * instance), but it still means duplicate protocol code in the process and
  * divergent class identity (`instanceof` across copies fails), so it
  * deserves a loud warning.
  *
  * Dependent packages pass their own copy's {@link CORE_INSTANCE_TOKEN}
- * import and the instance's token (e.g. `rns.coreInstanceToken`).
+ * import and the instance's token (for example `rns.coreInstanceToken`).
  *
  * @param {string} packageName Name of the dependent package, for the log
- *   message (e.g. `"@reticulum/lxmf"`).
+ *   message (for example `"@reticulum/lxmf"`).
  * @param {object} dependentToken The dependent's `CORE_INSTANCE_TOKEN` import.
  * @param {object} coreToken The `Reticulum` instance's core token.
  * @returns {boolean} `true` when the install is fragmented (a warning was

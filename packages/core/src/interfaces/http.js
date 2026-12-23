@@ -6,14 +6,14 @@
  * This implements the HTTP exchange protocol used by the third-party
  * "Reticulum-post" project, where a client and a router exchange batches of
  * raw RNS packets over plain HTTP POST requests. Packets are carried as
- * base64-encoded strings inside JSON; no HDLC (0x7E) framing or byte-stuffing
+ * base64-encoded strings inside JSON, with no HDLC (0x7E) framing or byte-stuffing
  * is applied, exactly like the {@link WebSocketClientInterface}.
  *
  * The protocol has two endpoints:
  *   - `POST /v1/interfaces/register`  → obtain `interface_id` + `session_token`
  *   - `POST /v1/interfaces/exchange`  → upload queued packets, receive delivery
  *
- * The client side is platform-neutral (WinterTC `fetch`); the server side is
+ * The client side is platform-neutral (WinterTC `fetch`). The server side is
  * Node.js (`node:http`) and is a drop-in replacement for the PHP router.
  */
 
@@ -26,8 +26,8 @@ import { Interface } from "./base.js";
 
 /**
  * The conservative default per-packet byte ceiling shared by the HTTP POST
- * client and server (`maxPacketBytes`/`max_packet_bytes`). Equal to the
- * protocol MTU (500), so the default is a signalling no-op; operators raising
+ * client and server (`maxPacketBytes` and `max_packet_bytes`). Equal to the
+ * protocol MTU (500), so the default is a signaling no-op. Operators raising
  * the server's `maxPacketBytes` get the advertised value reported as the
  * interface `hwMtu` for link MTU discovery. JS-specific transport (no Python
  * reference equivalent).
@@ -37,7 +37,7 @@ export const HTTP_MAX_PACKET_BYTES = 500;
 
 /**
  * @typedef {Object} HttpPostClientInterfaceOptions
- * @property {string} baseUrl - Base URL of the HTTP exchange server, e.g.
+ * @property {string} baseUrl - Base URL of the HTTP exchange server, for example
  *   `https://node.example.com/reticulum`. A trailing slash is stripped.
  * @property {string} [name] - Interface name. A descriptive name is generated
  *   from `baseUrl` if omitted.
@@ -49,9 +49,9 @@ export const HTTP_MAX_PACKET_BYTES = 500;
  * @property {number} [mtu] - Interface MTU reported at registration. Defaults
  *   to 500 (the Reticulum default).
  * @property {number} [maxBatchPackets] - Maximum packets sent per exchange.
- *   Defaults to 64; the server may lower it.
+ *   Defaults to 64, and the server may lower it.
  * @property {number} [ifacSize] - Optional IFAC field size. Reserved for the
- *   future IFAC name + passphrase enhancement; not yet applied.
+ *   future IFAC name and passphrase enhancement, not yet applied.
  * @property {string} [networkName] - Shared IFAC network name (`ifac_netname`).
  * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`).
  */
@@ -66,7 +66,7 @@ export const HTTP_MAX_PACKET_BYTES = 500;
  * ports on the client.
  *
  * The poll model is bridged into RNS Web Streams: outbound `Packet`s written to
- * {@link HttpPostClientInterface#writable} are serialized and queued; an
+ * {@link HttpPostClientInterface#writable} are serialized and queued. An
  * adaptive poll loop drains the queue over `POST /exchange`, and delivery
  * packets from the response are deserialized and pushed onto
  * {@link HttpPostClientInterface#readable}.
@@ -149,8 +149,8 @@ export class HttpPostClientInterface extends Interface {
     /**
      * Hardware MTU for link MTU discovery: the server-advertised per-packet
      * ceiling (`max_packet_bytes` from the register response), defaulted to
-     * 500 — the shared conservative default, which equals the protocol MTU so
-     * signalling it is a no-op. JS-specific transport (no Python reference).
+     * 500 (the shared conservative default), which equals the protocol MTU so
+     * signaling it is a no-op. JS-specific transport (no Python reference).
      * @type {number}
      */
     this.hwMtu = HTTP_MAX_PACKET_BYTES;

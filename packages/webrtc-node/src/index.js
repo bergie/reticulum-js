@@ -1,6 +1,6 @@
 /**
  * @module @reticulum/webrtc-node
- * @description @reticulum/webrtc-node — Node.js WebRTC support for the
+ * @description @reticulum/webrtc-node: Node.js WebRTC support for the
  *   zero-dependency, browser-safe `@reticulum/core` core.
  *
  * Node.js has no native `RTCPeerConnection`. The core's `WebRTCSignaling`
@@ -24,7 +24,7 @@ import { RTCPeerConnection } from "werift";
 /**
  * Node.js `RTCPeerConnection` implementation, re-exported from
  * [werift](https://github.com/shinyoshiaki/werift). The browser-safe core never
- * imports this directly — pass it (or {@link createPeerConnection}) to the
+ * imports this directly. Pass it (or {@link createPeerConnection}) to the
  * core's WebRTC signaling as a dependency injection.
  */
 export { RTCPeerConnection };
@@ -37,11 +37,11 @@ export { RTCPeerConnection };
  * The returned object is duck-compatible with the `RTCPeerConnection` shape the
  * core's WebRTC transport expects (`createDataChannel`, `createOffer`,
  * `createAnswer`, `setLocalDescription`, `setRemoteDescription`,
- * `addIceCandidate`, `close`, …), so it can be used wherever the browser global
+ * `addIceCandidate`, `close`, and more), so it can be used wherever the browser global
  * would be.
  *
  * @param {ConstructorParameters<typeof RTCPeerConnection>[0]} [config] -
- *   Optional werift configuration, e.g. `{ iceServers }` for STUN/TURN.
+ *   Optional werift configuration, for example `{ iceServers }` for STUN and TURN.
  * @returns {RTCPeerConnection}
  */
 export function createPeerConnection(config) {

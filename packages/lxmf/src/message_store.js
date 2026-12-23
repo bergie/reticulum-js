@@ -18,7 +18,7 @@ import { toHex } from "@reticulum/core";
  * A stored propagated message.
  *
  * @typedef {Object} PropagationEntry
- * @property {Uint8Array} transientId SHA-256(lxmfData) — the dedup/store key.
+ * @property {Uint8Array} transientId SHA-256(lxmfData), the dedup and store key.
  * @property {Uint8Array} destinationHash Recipient `lxmf.delivery` hash (16B).
  * @property {Uint8Array} lxmfData Base propagation form (stamp stripped).
  * @property {Uint8Array} stampData The trailing 32-byte stamp, preserved.
@@ -33,12 +33,12 @@ import { toHex } from "@reticulum/core";
 const AGE_WEIGHT_UNIT = 60 * 60 * 24 * 4;
 
 /** Default TTL: none (messages live until the byte cap evicts them), matching
- * the Python reference, which has no message-age TTL — only a byte limit. */
+ * the Python reference, which has no message-age TTL, only a byte limit. */
 const DEFAULT_MESSAGE_TTL_SECS = null;
 
 /**
  * Transfer weight used to order a sync offer, matching the Python reference:
- * `priority * max(1, age/4days) * size`, ascending. There is no prioritised
+ * `priority * max(1, age/4days) * size`, ascending. There is no prioritized
  * list yet, so priority is always 1.0. Reused for capacity eviction (where the
  * *highest*-weight entries are culled first, matching the Python reference).
  *
@@ -57,11 +57,11 @@ function weightOf(entry) {
  * Options for {@link MessageStore}.
  *
  * @typedef {Object} MessageStoreOptions
- * @property {number|null} [storageLimitBytes] Byte cap; when set, the
+ * @property {number|null} [storageLimitBytes] Byte cap. When set, the
  *   highest-weight entries are evicted after an add to stay under it.
- *   `null` = unlimited.
- * @property {number|null} [messageTtlSecs] Age TTL; entries older than this are
- *   pruned by {@link MessageStore#prune}. `null` = no age TTL (default; the
+ *   `null` means unlimited.
+ * @property {number|null} [messageTtlSecs] Age TTL. Entries older than this are
+ *   pruned by {@link MessageStore#prune}. `null` means no age TTL (the default, since the
  *   Python reference relies on the byte cap alone).
  */
 
@@ -113,7 +113,7 @@ export class MessageStore {
   }
 
   /**
-   * Adds an entry; no-op (returns false) if the transient_id is already known.
+   * Adds an entry. It is a no-op (returns false) if the transient_id is already known.
    *
    * @param {PropagationEntry} entry
    * @returns {boolean} true if inserted, false on duplicate.
@@ -181,7 +181,7 @@ export class MessageStore {
   }
 
   /**
-   * Periodic maintenance — prunes entries older than `messageTtlSecs` (when set)
+   * Periodic maintenance. Prunes entries older than `messageTtlSecs` (when set)
    * and re-runs capacity enforcement. A runner calls this hourly (the Python
    * reference runs the same cull from its job loop).
    *
@@ -351,7 +351,7 @@ export class MessageStore {
   /**
    * Replaces the store with the given records (arrays → Sets). Used on load.
    * Re-computes `totalBytes`. Does NOT re-run capacity eviction (the caller
-   * should call {@link prune} afterwards if limits may have changed).
+   * must call {@link prune} afterwards if limits may have changed).
    *
    * @param {Array<{ transientId: Uint8Array, destinationHash: Uint8Array, lxmfData: Uint8Array, stampData: Uint8Array, received: number, stampValue: number, size: number, handledPeers: string[], unhandledPeers: string[] }>} records
    */

@@ -1,6 +1,6 @@
 /**
  * @file discovery.js
- * @description On-network interface discovery — consumer side (verified
+ * @description On-network interface discovery, consumer side (verified
  *   against RNS 1.4.0 behavior).
  *
  *   A transport node announces its connectable interfaces on the
@@ -42,7 +42,7 @@ export const ASPECT = `${APP_NAME}.discovery.interface`;
 
 /**
  * Default required LXMF stamp value (leading zero bits) for a discovery
- * announce. RNS 1.4.0 raised this from 14 (1.3.x) to 16; it is configurable
+ * announce. RNS 1.4.0 raised this from 14 (1.3.x) to 16, and it is configurable
  * per-network via {@link InterfaceDiscoveryOptions.requiredValue}.
  */
 export const DEFAULT_STAMP_VALUE = 16;
@@ -53,7 +53,7 @@ export const DEFAULT_STAMP_VALUE = 16;
  * workblock format (`InterfaceAnnouncer.WORKBLOCK_EXPAND_ROUNDS` = 0), and
  * accepts the legacy expanded form only through the 1.6.2 → 1.6.3 transition
  * window (`WORKBLOCK_EXPAND_ROUNDS_LEGACY`). Emission uses the current
- * format; {@link parseDiscoveryAnnounce} checks the current one first and
+ * format, and {@link parseDiscoveryAnnounce} checks the current one first and
  * the legacy one as the fallback.
  */
 export const WORKBLOCK_EXPAND_ROUNDS = 0;
@@ -67,7 +67,7 @@ export const FLAG_SIGNED = 0b00000001;
 export const FLAG_ENCRYPTED = 0b00000010;
 
 // msgpack `info` dict keys (small ints).
-/** Interface type string (e.g. `"TCPServerInterface"`). */
+/** Interface type string (for example `"TCPServerInterface"`). */
 export const NAME = 0xff;
 /** 16-byte transport identity hash (`bytes`). */
 export const TRANSPORT_ID = 0xfe;
@@ -109,7 +109,7 @@ export const CHANNEL = 0x0e;
 export const OP_ADDR = 0xf0;
 
 /**
- * Interface types the announce *handler* accepts — includes
+ * Interface types the announce *handler* accepts, including
  * `TCPClientInterface` because a KISS-over-TCP interface is announced under
  * that type before being rewritten to `KISSInterface`.
  */
@@ -124,7 +124,7 @@ export const ACCEPTED_INTERFACE_TYPES = Object.freeze([
 ]);
 
 /**
- * Interface types the discovery orchestrator surfaces/persists — narrower
+ * Interface types the discovery orchestrator surfaces and persists, narrower
  * than {@link ACCEPTED_INTERFACE_TYPES}: a bare `TCPClientInterface` is
  * parsed but not listed.
  */
@@ -191,7 +191,7 @@ export async function aspectNameHash(aspect) {
  * Sanitizes a discovered-interface display name.
  *
  * Strips non-ASCII, collapses runs of 2+ spaces, then trims leading/trailing
- * characters that aren't alphanumeric. Returns `null` for an empty/falsy input.
+ * characters that are not alphanumeric. Returns `null` for an empty or falsy input.
  * @param {unknown} name
  * @returns {string|null}
  */
@@ -420,7 +420,7 @@ export function buildConfigEntry(fields, backboneSupport = true) {
  * event and persisted by {@link InterfaceDiscovery}.
  *
  * @typedef {Object} DiscoveredInterface
- * @property {string} type Interface type (e.g. `"TCPServerInterface"`).
+ * @property {string} type Interface type (for example `"TCPServerInterface"`).
  * @property {boolean} transport Whether the announcer is a transport node.
  * @property {string} name Sanitized display name.
  * @property {number} received Unix seconds at which the announce was parsed.
@@ -457,10 +457,10 @@ export function buildConfigEntry(fields, backboneSupport = true) {
  * Options for {@link parseDiscoveryAnnounce}.
  *
  * @typedef {Object} ParseDiscoveryOptions
- * @property {number} [requiredValue] Minimum stamp value (leading zero bits);
- *   defaults to {@link DEFAULT_STAMP_VALUE}.
+ * @property {number} [requiredValue] Minimum stamp value (leading zero bits),
+ *   and it defaults to {@link DEFAULT_STAMP_VALUE}.
  * @property {Identity|null} [networkIdentity] Identity to decrypt an encrypted
- *   payload with (`FLAG_ENCRYPTED`). Required iff the announce is encrypted.
+ *   payload with (`FLAG_ENCRYPTED`). Required if and only if the announce is encrypted.
  * @property {Uint8Array[]|null} [discoverySources] When set, only accepts
  *   announces whose destination identity hash is in this allow-list.
  * @property {number} [hops] Hop distance to fill into the result.
@@ -801,13 +801,13 @@ export async function discoveryInfoHash(infoMap) {
 
 /**
  * Searches for a 32-byte LXMF stamp meeting `stampCost` for the given `info`
- * dict. Producer-side primitive — the full `InterfaceAnnouncer` is a follow-up;
+ * dict. Producer-side primitive. The full `InterfaceAnnouncer` is a follow-up,
  * exposed so tests can mint valid discovery announces.
  *
  * Mining runs through the installed stamp engine (Python `Discovery.generate`
  * calls `Stamps.generate_stamp(infohash, stamp_cost=…,
- * expand_rounds=self.WORKBLOCK_EXPAND_ROUNDS)` at the default 32-byte size);
- * the reported value is the fractional (8.8 fixed-point) one from
+ * expand_rounds=self.WORKBLOCK_EXPAND_ROUNDS)` at the default 32-byte size),
+ * and the reported value is the fractional (8.8 fixed-point) one from
  * `Stamps.stamp_value` parity, as before.
  *
  * @param {Map<number, any>} infoMap
@@ -889,7 +889,7 @@ export async function buildDiscoveryAppData(infoMap, options = {}) {
  * @typedef {Object} InterfaceDiscoveryOptions
  * @property {import("./transport.js").TransportCore} transport The transport to
  *   subscribe to for `"announce"` events.
- * @property {number} [requiredValue] Minimum stamp value; defaults to
+ * @property {number} [requiredValue] Minimum stamp value, and it defaults to
  *   {@link DEFAULT_STAMP_VALUE}.
  * @property {any} [storageAdapter] Optional persistence adapter implementing
  *   `get/set/delete/keys(namespace, key)` (work doc #16's interface). When
@@ -910,8 +910,8 @@ export async function buildDiscoveryAppData(infoMap, options = {}) {
  * dispatches a `"discovered"` event for every fresh/repeated discovery.
  *
  * Persists discoveries across restarts when a storage adapter with the KV
- * interface (#16) is supplied; otherwise keeps them in memory. v1 is
- * **surface-only** — it does not auto-connect discovered interfaces.
+ * interface (#16) is supplied, and otherwise it keeps them in memory. v1 is
+ * **surface-only** and does not auto-connect discovered interfaces.
  *
  * @extends EventTarget
  */
@@ -985,7 +985,7 @@ export class InterfaceDiscovery extends EventTarget {
    * Handles a transport `"announce"` event: aspect-filters, parses, persists,
    * and dispatches `"discovered"`. Processing is serialized through
    * {@link InterfaceDiscovery#_chain} so concurrent announces for the same
-   * interface can't lose `heard_count` increments.
+   * interface cannot lose `heard_count` increments.
    * @param {CustomEvent} event
    */
   _onAnnounce(event) {

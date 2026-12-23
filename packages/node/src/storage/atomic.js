@@ -6,13 +6,13 @@
  *
  * A plain `writeFile(target, …)` truncates the target and writes in place, so
  * a process kill, OOM kill or power cut mid-write leaves a *partial file
- * forever* — observed in the field as `Persistor` "Skipping corrupt
+ * forever*. We observed this in the field as `Persistor` "Skipping corrupt
  * identities/paths record" warnings on every subsequent boot (`Unexpected
  * end of data` from the msgpack decoder) for every record that happened to
  * be in flight when the process died.
  *
  * {@link atomicWriteFile} instead writes to a uniquely named sibling temp
- * file, fsyncs it, then `rename(2)`s it over the target — atomic on POSIX
+ * file, fsyncs it, then `rename(2)`s it over the target, which is atomic on POSIX
  * (and NTFS/WRLock on Windows). A reader either sees the complete previous
  * file or the complete new one, never a mixture, and a crash can only ever
  * leave an orphaned `.tmp-*` sibling, never a damaged target. The fsync
@@ -35,12 +35,12 @@ import { dirname } from "node:path";
  * @param {string} filePath Target path, replaced atomically.
  * @param {Uint8Array} bytes Content to write.
  * @param {object} [options]
- * @param {number} [options.mode] File mode for the new file (e.g. `0o600`
+ * @param {number} [options.mode] File mode for the new file (for example `0o600`
  *   for secret material). `rename` preserves the temp file's mode, so this
  *   is how the final file ends up owner-only regardless of umask. Defaults
- *   to Node's usual `0o666`-and-umask behaviour.
+ *   to Node's usual `0o666`-and-umask behavior.
  * @param {(tmpPath: string) => Promise<void>} [options.beforeRename] Hook
- *   run on the temp file just before the rename — e.g. stamping mtime for
+ *   run on the temp file just before the rename (for example, to stamp the mtime for
  *   stores that persist a timestamp as the file's `utimes`.
  * @returns {Promise<void>}
  */

@@ -7,13 +7,13 @@
  * no payload names the caller, and every new link starts with none.
  *
  * Per link the node keeps:
- *   - whether its hello has been answered `true` (`no_hello` until then, §3.2);
- *   - which device the link belongs to, once the hello has made it so;
+ *   - whether its hello has been answered `true` (`no_hello` until then, §3.2),
+ *   - which device the link belongs to, once the hello has made it so,
  *   - the pushes still unconfirmed on it (§3.4: an unconfirmed push counts as
- *     not delivered — a later hello of the same device turns each of them
+ *     not delivered, and a later hello of the same device turns each of them
  *     back into a queue entry, §3.2).
  *
- * A link has one caller, the first identity proven on it; a later identify on
+ * A link has one caller, the first identity proven on it, and a later identify on
  * that link changes nothing (§3.1). Until its hello has been answered, a
  * device is refused everything else with `[false, "no_hello"]`, except
  * `/forget` (§3.2).
@@ -85,7 +85,7 @@ export class LinkSessions {
    * A hello makes this link the device's link at this node (§3.2): live
    * deliveries go to it from now on, an earlier link of the same device is
    * closed, and every push still unconfirmed on that earlier link counts as
-   * not delivered (§3.2 — the answer counts what waits).
+   * not delivered (§3.2, the answer counts what waits).
    *
    * @param {Uint8Array} linkId
    * @param {Uint8Array} deviceAddress
@@ -177,7 +177,7 @@ export class LinkSessions {
   /**
    * A link closed. If it was the device's link here, the device no longer
    * holds it: a device whose registration has nothing in it ends there
-   * (§3.6, §10 — the caller checks its tables).
+   * (§3.6 and §10, the caller checks its tables).
    *
    * @param {Uint8Array} linkId
    * @returns {string|null} The device hex whose link ended, or null.

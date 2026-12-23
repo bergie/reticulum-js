@@ -2,7 +2,7 @@
  * @file registry.js
  * @description A registry of available interface classes keyed by a stable
  *   string identifier, enabling discovery of interface configuration schemas
- *   (e.g. for dynamically-generated setup UIs).
+ *   (for example, for dynamically generated setup UIs).
  */
 
 import { Interface } from "@reticulum/core/src/interfaces/base.js";
@@ -28,7 +28,7 @@ import { UDPInterface } from "./udp.js";
 
 /**
  * @typedef {Object} InterfaceRegistryEntry
- * @property {string} id - Stable identifier, e.g. "tcp-client".
+ * @property {string} id - Stable identifier, for example "tcp-client".
  * @property {string} name - Human-readable interface name (from the schema title).
  * @property {Record<string, any>} schema - JSON Schema describing the constructor options.
  * @property {InterfaceConstructor} interfaceClass - The interface class.

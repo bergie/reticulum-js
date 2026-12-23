@@ -48,7 +48,7 @@ export const MAX_ENTRY_SIZE = 512 * 1024 * 1024;
 
 /**
  * Absolute ceiling on a delta's target size (256 MiB, matching
- * `Resource.DEFAULT_MAX_TOTAL_SIZE` — no legitimate rngit transfer reassembles
+ * `Resource.DEFAULT_MAX_TOTAL_SIZE`, since no legitimate rngit transfer reassembles
  * to more). Bounds the eager `new Uint8Array(targetSize)` allocation against a
  * malicious node's crafted delta header (the varint can name ~4 GiB).
  */

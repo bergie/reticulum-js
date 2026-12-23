@@ -6,7 +6,7 @@
  * to the bytes it accompanies. The stamp material and value semantics are fixed
  * by `RFed/SPEC.md` "PoW STAMP CONTRACT":
  * ```
- * material     = channel_hash(16) ‖ inner_blob     // i.e. payload[..len-STAMP_SIZE]
+ * material     = channel_hash(16) ‖ inner_blob     // that is, payload[..len-STAMP_SIZE]
  * transient_id = SHA-256(material)
  * workblock    = LXStamper::stamp_workblock(transient_id, STAMP_EXPAND_ROUNDS=16)
  * value        = leading_zero_bits(SHA-256(workblock ‖ stamp))
@@ -18,7 +18,7 @@
  * `LXStamper`), run at rfed's 16 expansion rounds. This module is a thin
  * wrapper that locks the rfed material layout (`channel_hash ‖ inner_blob`)
  * and constants. (An interim incompatibility in `reticulum-rust`'s `LXStamper`
- * once required mirroring an iterated-SHA-256 stub workblock; it was fixed
+ * once required mirroring an iterated-SHA-256 stub workblock, and it was fixed
  * upstream in https://github.com/jrl290/Reticulum-rust/pull/2.)
  *
  * `stamp_cost` is owned by the `/rfed/subscribe` reply: a cost of `0` (or
@@ -39,7 +39,7 @@ export { STAMP_SIZE };
 /**
  * Computes the transient id and workblock for a channel stamp.
  *
- * `transientId = SHA-256(channel_hash ‖ inner_blob)`; the workblock is the
+ * `transientId = SHA-256(channel_hash ‖ inner_blob)`, and the workblock is the
  * standard LXMF memory-hard HKDF expansion at rfed's 16 rounds
  * (`STAMP_EXPAND_ROUNDS × 256` bytes).
  *
@@ -102,7 +102,7 @@ export async function validateChannelStamp(
 
 /**
  * Computes what a channel PoW stamp is worth (leading zero bits of
- * SHA-256(workblock ‖ stamp)) — the `value` a node records with the post
+ * SHA-256(workblock ‖ stamp)), the `value` a node records with the post
  * (§4.2) and tells its peers in the sync offer (§9.2).
  *
  * @param {Uint8Array} channelHash - 16-byte channel identity hash.

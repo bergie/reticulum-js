@@ -12,19 +12,19 @@
  *   The engine is deliberately hybrid:
  *
  *   - `stampWorkblock` builds the HKDF workblock with WASM HMAC-SHA256
- *     (~10× faster than the WebCrypto default, same league as the Node
+ *     (about 10 times faster than the WebCrypto default, the same league as the Node
  *     engine), yielding to the event loop whenever a synchronous stretch
- *     exceeds ~8 ms so the UI stays responsive;
+ *     exceeds ~8 ms so the UI stays responsive.
  *   - `generateStamp` absorbs the workblock once, saves the SHA-256
- *     midstate, and per trial only hashes the stamp bytes (~300× faster
+ *     midstate, and per trial only hashes the stamp bytes (about 300 times faster
  *     per trial), with bytewise comparison against the cost target from
- *     `stampTargetBytesFromCost` — the fractional 8.8 fixed-point TAB grid
+ *     `stampTargetBytesFromCost`, the fractional 8.8 fixed-point TAB grid
  *     of `RNS/Stamps.py` `target_from_cost` (at whole-number costs exactly
- *     the `2^(256 - cost)` LXMF threshold) — the same boundary semantics
+ *     the `2^(256 - cost)` LXMF threshold), with the same boundary semantics
  *     as the Node engine. The search yields on the same ~8 ms wall-clock
  *     budget.
  *   - `fullHash`, `stampValid` and `stampValue` stay on native
- *     `crypto.subtle`, which absorbs large workblocks faster than WASM —
+ *     `crypto.subtle`, which absorbs large workblocks faster than WASM,
  *     this keeps one-shot validation fast for receivers.
  *
  *   Wire format and validation semantics are byte-identical to the default
@@ -47,7 +47,7 @@ import { createSHA256 } from "hash-wasm";
 
 /**
  * A hash-wasm SHA-256 hasher (wasm-backed, with `save()`/`load()` state
- * cloning — the capability WebCrypto lacks and this engine's stamp search
+ * cloning, the capability WebCrypto lacks and this engine's stamp search
  * relies on).
  * @typedef {Awaited<ReturnType<typeof import("hash-wasm").createSHA256>>} Sha256Hasher
  */
@@ -128,7 +128,7 @@ function macrotaskYield() {
  * Cooperative yield that lets the browser paint and the mesh event loop
  * drain between long synchronous stretches (workblock rounds, stamp
  * trials). Uses `scheduler.yield()` where available (continuation
- * prioritised like other rendering tasks), a MessageChannel macrotask
+ * prioritized like other rendering tasks), a MessageChannel macrotask
  * otherwise, and only falls back to a zero-timeout where neither exists.
  *
  * @returns {Promise<void>}
@@ -152,7 +152,7 @@ function stretchStart() {
 
 /**
  * Yields to the event loop once the current synchronous stretch has run
- * for {@link YIELD_BUDGET_MS} milliseconds — keeping worst-case main-thread
+ * for {@link YIELD_BUDGET_MS} milliseconds, keeping worst-case main-thread
  * blocking bounded by wall-clock time on any device speed, instead of a
  * fixed round/trial count.
  *
@@ -238,7 +238,7 @@ function leadingZeroBits(hash) {
 
 /**
  * HMAC-SHA256 using two WASM hasher instances (inner, outer). The key is
- * always ≤ 64 bytes in this engine (32-byte salts and PRKs); longer keys
+ * always ≤ 64 bytes in this engine (32-byte salts and PRKs), and longer keys
  * are hashed to 32 bytes first, per the standard HMAC construction.
  *
  * @param {Sha256Hasher} inner - Hasher for the ipad pass.
@@ -285,7 +285,7 @@ function hmac(inner, outer, key, data) {
  * salt, then 256 bytes of HKDF-Expand output keyed on the material).
  *
  * Yields to the event loop whenever a synchronous stretch exceeds ~8 ms
- * (wall-clock budget), so long builds (3000 rounds ≈ 100–180 ms) never
+ * (wall-clock budget), so long builds (3000 rounds ≈ 100 to 180 ms) never
  * block the main thread for more than a frame or so.
  *
  * @param {Uint8Array} material - The 32-byte message_id (or peering_id).
@@ -366,8 +366,8 @@ async function nativeStampValue(workblock, stamp) {
  * stamp and asks for a higher cost, `generateStamp` runs again for the same
  * message_id. Re-absorbing the 750 KiB workblock and re-deriving the HKDF
  * is pure waste then, so the last generation's midstate is kept (mirroring
- * `@reticulum/node`'s workblock LRU in spirit — single entry, keyed bytewise
- * on material + rounds).
+ * `@reticulum/node`'s workblock LRU in spirit: single entry, keyed bytewise
+ * on material and rounds).
  *
  * @type {{
  *   key: Uint8Array;
@@ -400,7 +400,7 @@ function cachedGeneration(messageId, expandRounds) {
 /**
  * Searches for a valid stamp by random trial, using a WASM SHA-256
  * midstate: the workblock is absorbed and `save()`d once, then each trial
- * only `load()`s the state and hashes the stamp — mathematically identical
+ * only `load()`s the state and hashes the stamp, mathematically identical
  * to hashing `workblock ‖ stamp` per trial, ~300× faster than the WebCrypto
  * default's full-buffer re-hash.
  *
@@ -411,7 +411,7 @@ function cachedGeneration(messageId, expandRounds) {
  *
  * Accepts the legacy positional `expandRounds` number or the
  * {@link GenerateStampOptions} object form (Python `Stamps.generate_stamp`
- * options); an aborted `signal` resolves to `null`, checked at the yield
+ * options), and an aborted `signal` resolves to `null`, checked at the yield
  * points.
  *
  * @param {Uint8Array} messageId - The 32-byte message_id (or peering_id).
@@ -492,7 +492,7 @@ export const wasmStamper = {
 
 /**
  * Installs the WASM stamp engine via `@reticulum/core`'s `setStamper()`.
- * Importing this module has no side effects — only an explicit
+ * Importing this module has no side effects. Only an explicit
  * `useWasmStamper()` call changes the engine.
  *
  *     import { useWasmStamper } from "@reticulum/wasm-stamper";

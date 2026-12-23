@@ -7,8 +7,8 @@
  *
  *   <dir>/propagation_messages.rmp   — msgpack of {@link MessageStore} records
  *
- * The core {@link MessageStore} exposes `exportRecords()`/`importRecords()`
- * serialization seams; this module owns the on-disk layout and (de)serialization
+ * The core {@link MessageStore} exposes `exportRecords()` and `importRecords()`
+ * serialization seams, and this module owns the on-disk layout and (de)serialization
  * timing. Records are msgpack-encoded via `@reticulum/core`'s `MsgPack` so the
  * core layer stays free of `node:` imports.
  *

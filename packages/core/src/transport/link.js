@@ -1,10 +1,10 @@
 /**
  * @file link.js
- * @description Reticulum Link — an ephemeral encrypted channel between two
+ * @description Reticulum Link: an ephemeral encrypted channel between two
  * destinations, established via a LINKREQUEST/LRPROOF handshake (LINKS.md §6).
  *
  * This module is the single source of truth for the Link protocol. Both the
- * initiator and responder handshake paths live here; Destination only delegates.
+ * initiator and responder handshake paths live here, and Destination only delegates.
  */
 
 import { Identity } from "../core/identity.js";
@@ -85,8 +85,8 @@ export function isLinkPacketUnencrypted(packetType, contextByte) {
  * Derives the 16-byte link_id from a serialized LINKREQUEST packet.
  *
  * `link_id = truncated_hash(low_flags || dest_hash || context || body)` with the
- * trailing MTU-discovery signalling bytes (if present) stripped before hashing,
- * so the id is invariant under signalling changes.
+ * trailing MTU-discovery signaling bytes (if present) stripped before hashing,
+ * so the id is invariant under signaling changes.
  *
  * @param {Packet} packet - a LINKREQUEST packet with `raw` populated
  * @returns {Promise<Uint8Array>}
@@ -134,18 +134,18 @@ export class ResourceResponse {
  * An ephemeral encrypted channel between two destinations.
  *
  * A Link is established through a LINKREQUEST/LRPROOF handshake which derives
- * shared session keys; once ACTIVE, application packets are Token-encrypted
+ * shared session keys. Once ACTIVE, application packets are Token-encrypted
  * over the link. Provides inbound sequencing, keepalive/watchdog handling,
  * link identification, and resource advertisement transport.
  *
- * Construct via {@link Link.initiate} or {@link Link.accept}; do not call the
+ * Construct via {@link Link.initiate} or {@link Link.accept}, and do not call the
  * constructor directly.
  */
 export class Link extends EventTarget {
   /** Combined size of the two initiator ephemeral public keys (X25519 + Ed25519). */
   static EC_PUBLIC_KEY_SIZE = 64;
 
-  /** Size of the optional MTU/mode signalling trailer on LINKREQUEST/LRPROOF. */
+  /** Size of the optional MTU/mode signaling trailer on LINKREQUEST/LRPROOF. */
   static SIGNALLING_SIZE = 3;
 
   /** Default link mode (the only enabled mode in upstream RNS). */
@@ -163,7 +163,7 @@ export class Link extends EventTarget {
   /**
    * Multiplier on measured RTT used when computing the default REQUEST
    * response timeout (PROTOCOL-SPEC.md §11.5). Mirrors
-   * `RNS.Link.TRAFFIC_TIMEOUT_FACTOR` — verify against upstream if precise
+   * `RNS.Link.TRAFFIC_TIMEOUT_FACTOR`. Verify against upstream if precise
    * timeout parity matters.
    */
   static TRAFFIC_TIMEOUT_FACTOR = 6;
@@ -177,7 +177,7 @@ export class Link extends EventTarget {
   /**
    * Response-side grace term for the default REQUEST timeout
    * (PROTOCOL-SPEC.md §11.5). Mirrors
-   * `RNS.Resource.RESPONSE_MAX_GRACE_TIME` — the same caveat applies.
+   * `RNS.Resource.RESPONSE_MAX_GRACE_TIME`. The same caveat applies.
    */
   static RESPONSE_MAX_GRACE_TIME_SECS = 4.0;
 
@@ -186,8 +186,8 @@ export class Link extends EventTarget {
 
   /**
    * Cap on remembered failed split-resource transfers (§10.3). Entries are
-   * only added when a segment fails and are never individually pruned —
-   * without a cap a peer that keeps failing cheap split transfers grows the
+   * only added when a segment fails and are never individually pruned,
+   * because without a cap a peer that keeps failing cheap split transfers grows the
    * set for the lifetime of the link. FIFO beyond the cap, matching the
    * `discoveryPrTags` dedup ring.
    */
@@ -205,7 +205,7 @@ export class Link extends EventTarget {
   /**
    * Wall-clock ms of the last keepalive *sent* on this link. Purely an
    * egress-cadence guard: unlike {@link Link#lastInboundTime} it
-   * never counts toward liveness — a keepalive we *sent* proves nothing about
+   * never counts toward liveness, because a keepalive we *sent* proves nothing about
    * the peer still being there. Gating pings on it also prevents a ping storm
    * while a pong is in flight or lost.
    * @type {number}
@@ -262,7 +262,7 @@ export class Link extends EventTarget {
    *
    * `handedOut` tracks whether `request()` has returned the response promise
    * to a caller yet. Between registering the entry and returning the promise,
-   * `request()` is still awaiting the transmit — during that window nobody
+   * `request()` is still awaiting the transmit. During that window nobody
    * holds the promise, so settling it with a rejection would surface as an
    * unhandled rejection and crash the process. Unheld entries are settled
    * quietly instead (see `_failPendingRequest`), and `request()` rethrows the
@@ -273,28 +273,28 @@ export class Link extends EventTarget {
 
   /**
    * Outgoing Resources (this side is the sender) keyed by hex(resource.hash)
-   * — PROTOCOL-SPEC.md §10. Driven by `Resource.advertise` and fulfilled by
-   * inbound RESOURCE_REQ / RESOURCE_PRF / RESOURCE_RCL.
+   * (PROTOCOL-SPEC.md §10). Driven by `Resource.advertise` and fulfilled by
+   * inbound RESOURCE_REQ, RESOURCE_PRF, and RESOURCE_RCL.
    * @type {Map<string, import("../core/resource.js").Resource>}
    */
   outgoingResources = new Map();
 
   /**
-   * Incoming Resources (this side is the receiver) keyed by hex(resource.hash).
-   * Populated from RESOURCE_ADV; parts are routed by map_hash matching.
+   * Incoming Resources (this side is the receiver) keyed by hex(resource.hash),
+   * populated from RESOURCE_ADV, with parts routed by map_hash matching.
    * @type {Map<string, import("../core/resource.js").Resource>}
    */
   incomingResources = new Map();
 
   /**
-   * Split-resource assemblers (§10.3) keyed by hex(originalHash) — the first
+   * Split-resource assemblers (§10.3) keyed by hex(originalHash), the first
    * segment's hash that ties all segments of one logical transfer together.
    * @type {Map<string, import("../core/resource.js").SplitResourceAssembler>}
    */
   splitResources = new Map();
 
   /**
-   * Original hashes of split resources that failed mid-transfer; late
+   * Original hashes of split resources that failed mid-transfer. Late
    * segments for these are rejected instead of restarting an assembler.
    * @type {Set<string>}
    */
@@ -302,7 +302,7 @@ export class Link extends EventTarget {
 
   /**
    * Injected bz2 module (PROTOCOL-SPEC.md §10.2 step 2). The library never
-   * imports a compression dependency; the application assigns this if it wants
+   * imports a compression dependency, and the application assigns this if it wants
    * Resource compression. When unset, compressed advertisements cannot be
    * decompressed locally and sender-side compression is skipped.
    * @type {import("../core/resource.js").Bzip2 | undefined}
@@ -311,7 +311,7 @@ export class Link extends EventTarget {
 
   /**
    * Cap on advertised Resource size accepted inbound (§10.4 bomb defense).
-   * Applications may lower this; `null` keeps the {@link Resource} default.
+   * Applications may lower this, and `null` keeps the {@link Resource} default.
    * @type {number | undefined}
    */
   maxResourceSize = undefined;
@@ -319,7 +319,7 @@ export class Link extends EventTarget {
   /**
    * Lazy `Channel` for reliable typed message exchange over this link
    * (matching the Python reference's Link). Created on first {@link getChannel} call or
-   * on the first inbound CHANNEL packet; shut down when the link closes.
+   * on the first inbound CHANNEL packet, and it shuts down when the link closes.
    * @type {Channel | null}
    * @private
    */
@@ -374,13 +374,13 @@ export class Link extends EventTarget {
     this.rebalanced = null;
 
     /**
-     * The interface this link's traffic flows over — the interface the
+     * The interface this link's traffic flows over: the interface the
      * LINKREQUEST arrived on (responder) or the LRPROOF arrived on
      * (initiator). Mirrors the Python reference's `Link.attached_interface`.
      *
      * The transport's {@link TransportCore.sendPacket} routes LINK-destination
      * packets (LRPROOF, link DATA, keepalives, teardown) over this interface
-     * when no routing-table entry exists for the link id — the link's return
+     * when no routing-table entry exists for the link id, because the link's return
      * path is its arrival interface for the link's lifetime, independent of
      * which interface happens to be the node's default.
      * @type {import("../interfaces/base.js").Interface | null}
@@ -390,7 +390,7 @@ export class Link extends EventTarget {
      * The request window the most recently concluded incoming transfer on
      * this link had adapted to (Python `Link.last_resource_window`). New
      * incoming transfers seed their window from it, so repeated transfers
-     * over one link — repeated peer syncs, repeated client fetches — resume
+     * over one link (repeated peer syncs, repeated client fetches) resume
      * at the earned throughput instead of re-learning it from 4 parts per
      * round-trip every time.
      * @type {number|null}
@@ -418,7 +418,7 @@ export class Link extends EventTarget {
    * \---------------------- 19 ----------------/  \------ 48 ------/
    * ```
    *
-   * PKCS#7 padding always adds 1–16 bytes (a full block when the plaintext is
+   * PKCS#7 padding always adds 1 to 16 bytes (a full block when the plaintext is
    * itself a block multiple), so the largest plaintext `P` whose ciphertext
    * fits the remaining budget is the largest block-multiple ciphertext ≤
    * `(mtu − 67)` minus one byte. At the default `mtu = 500` this yields the
@@ -520,7 +520,7 @@ export class Link extends EventTarget {
    * CHANNEL packet). Returns the same instance for the lifetime of the link.
    *
    * Register message classes with `channel.registerMessageType(...)` and
-   * receive with `channel.addMessageHandler(cb)`; send with
+   * receive with `channel.addMessageHandler(cb)`, and send with
    * `channel.send(message)`.
    *
    * @returns {Channel}
@@ -557,10 +557,10 @@ export class Link extends EventTarget {
    * parity): if the handshake has not completed within the transport's
    * establishment timeout, the link is closed locally with TIMEOUT. Without
    * this, handshake-phase links that never complete stay registered in the
-   * transport's activeLinks forever — every failed establishment leaks the
+   * transport's activeLinks forever, and every failed establishment leaks the
    * link object and its ephemeral key material. Both sides arm it: the
    * initiator waiting for the LRPROOF and the responder waiting for the
-   * LRRTT. No LINKCLOSE is sent — the peer never confirmed the handshake,
+   * LRRTT. No LINKCLOSE is sent. The peer never confirmed the handshake,
    * and the reference only closes locally on establishment timeout.
    * @returns {void}
    * @private
@@ -603,8 +603,8 @@ export class Link extends EventTarget {
 
   /**
    * Resolves once the Link reaches ACTIVE status (immediately if it already
-   * is). Callers that obtain a Link reference before the handshake finishes —
-   * e.g. right after `Destination.createLink()` resolves — should `await`
+   * is). Callers that obtain a Link reference before the handshake finishes (for
+   * example right after `Destination.createLink()` resolves) must `await`
    * this before sending application data, since the session token is only
    * derived once the handshake completes.
    *
@@ -613,7 +613,7 @@ export class Link extends EventTarget {
    *
    * @param {number} [timeoutMs] - How long to wait for the handshake.
    *   Defaults to the bitrate-adaptive establishment timeout
-   *   ({@link import("./transport.js").TransportCore.establishmentTimeout});
+   *   ({@link import("./transport.js").TransportCore.establishmentTimeout}), and it
    *   falls back to 15 s when no transport/destination is available.
    * @returns {Promise<Link>}
    */
@@ -818,9 +818,9 @@ export class Link extends EventTarget {
    *   flows back over it regardless of the node's default interface. Matches
    *   the reference's `link.attached_interface = packet.receiving_interface`.
    * @returns {Promise<Link|null>} The half-established link, or `null` when
-   *   the request was malformed — mirroring the Python reference's
+   *   the request was malformed, mirroring the Python reference's
    *   `Link.validate_request`, which rejects any payload size other than
-   *   exactly 64 bytes (keys) or 67 bytes (keys + MTU signalling) and
+   *   exactly 64 bytes (keys) or 67 bytes (keys and MTU signaling) and
    *   converts every exception during validation into a dropped request.
    */
   static async accept(
@@ -954,7 +954,7 @@ export class Link extends EventTarget {
   // -----------------------------------------------------------------------
 
   /**
-   * Packs the 3-byte MTU/mode signalling trailer.
+   * Packs the 3-byte MTU/mode signaling trailer.
    * @param {number} mtu
    * @param {number} mode
    * @returns {Uint8Array}
@@ -971,9 +971,9 @@ export class Link extends EventTarget {
   }
 
   /**
-   * Reads the signalled MTU from a LINKREQUEST payload (Python
+   * Reads the signaled MTU from a LINKREQUEST payload (Python
    * `Link.mtu_from_lr_packet`): `null` when the payload carries no MTU/mode
-   * signalling trailer.
+   * signaling trailer.
    * @param {Packet} packet - The LINKREQUEST packet (payload populated).
    * @returns {number|null}
    */
@@ -994,7 +994,7 @@ export class Link extends EventTarget {
   /**
    * Reads the link mode from a LINKREQUEST payload (Python
    * `Link.mode_from_lr_packet`): the default AES-256-CBC mode when the
-   * payload carries no signalling trailer.
+   * payload carries no signaling trailer.
    * @param {Packet} packet - The LINKREQUEST packet (payload populated).
    * @returns {number}
    */
@@ -1009,15 +1009,15 @@ export class Link extends EventTarget {
   /**
    * Responder-side link MTU clamp, matching the Python `Transport.inbound`
    * branch for link requests to local destinations: before the destination
-   * (and the Link it accepts) adopts the LINKREQUEST's signalled MTU, it is
-   * clamped to what the receiving interface can actually carry — the
+   * (and the Link it accepts) adopts the LINKREQUEST's signaled MTU, it is
+   * clamped to what the receiving interface can actually carry: the
    * interface's `hwMtu` when it reports one, and the trailer is stripped
    * entirely when it reports no hardware MTU at all. (Python transport nodes
-   * additionally clamp on onward relay hops; the JS node is leaf-only, so
+   * additionally clamp on onward relay hops, but the JS node is leaf-only, so
    * this responder clamp is the single application point.)
    *
-   * Mutates `packet.payload` in place — a same-size trailer rewrite when
-   * clamping, a trailer strip when the interface has no MTU — matching the
+   * Mutates `packet.payload` in place (a same-size trailer rewrite when
+   * clamping, a trailer strip when the interface has no MTU), matching the
    * reference's `packet.data` rewrite. The link_id is unaffected: it is
    * derived from the header flags plus the 64 key bytes, with any trailer
    * stripped by length either way.
@@ -1106,7 +1106,7 @@ export class Link extends EventTarget {
 
   /**
    * Builds the wire-ready outbound packet for a logical link packet: re-addresses
-   * it to `link_id`, Token-encrypts the payload unless it's in the
+   * it to `link_id`, Token-encrypts the payload unless it is in the
    * not-encrypted set (§6.7.1), and populates `raw` so the packet hash is
    * computable before transmission.
    *
@@ -1212,8 +1212,8 @@ export class Link extends EventTarget {
   /**
    * Responder: builds and sends the LRPROOF.
    *
-   *   signed_data = link_id || responder_X25519 || responder_Ed25519 || signalling
-   *   proof_data  = signature(64) || responder_X25519(32) || signalling(3)
+   *   signed_data = link_id || responder_X25519 || responder_Ed25519 || signaling
+   *   proof_data  = signature(64) || responder_X25519(32) || signaling(3)
    *
    * Signed with the destination's long-term identity key.
    * @private
@@ -1281,7 +1281,7 @@ export class Link extends EventTarget {
    * LRRTT, and transition to ACTIVE.
    * @param {Packet} packet
    * @param {import("../interfaces/base.js").Interface | null} [receivingInterface] -
-   *   Interface the LRPROOF arrived on; captured as {@link Link.attachedInterface}
+   *   Interface the LRPROOF arrived on, captured as {@link Link.attachedInterface}
    *   once validated (reference `Link.py` sets `attached_interface` at proof
    *   validation), so initiator→responder traffic returns over it.
    * @private
@@ -1467,7 +1467,7 @@ export class Link extends EventTarget {
 
   /**
    * Returns the Ed25519 private key used to sign link DATA proofs.
-   * Responder signs with its long-term identity key; initiator signs with its
+   * Responder signs with its long-term identity key, and the initiator signs with its
    * fresh ephemeral Ed25519 key (LINKS.md §6.5.1).
    * @returns {Promise<CryptoKey>}
    * @private
@@ -1524,10 +1524,10 @@ export class Link extends EventTarget {
    *
    * Link proofs are **always explicit** (96 B: `packet_hash(32) ||
    * signature(64)`), addressed to `link_id`, `context = NONE`. The signature is
-   * verified with the peer's link-proof signing public key — the responder's
+   * verified with the peer's link-proof signing public key: the responder's
    * long-term identity key (initiator side) or the initiator's ephemeral
    * Ed25519 pub (responder side). On success the tracked packet is cleared and
-   * a `proof` event dispatched; bad signatures / lengths are dropped.
+   * a `proof` event dispatched, and bad signatures and lengths are dropped.
    *
    * @param {import("../core/packet.js").Packet} packet
    * @private
@@ -1785,21 +1785,21 @@ export class Link extends EventTarget {
    * Initiator: send a REQUEST over the link and await the RESPONSE
    * (PROTOCOL-SPEC.md §11.1, §11.5).
    *
-   * Packs the msgpack envelope `[timestamp, path_hash, data]` (single pack —
-   * `data` is encoded directly, NOT pre-msgpacked), dispatches by size, and
+   * Packs the msgpack envelope `[timestamp, path_hash, data]` (single pack,
+   * `data` is encoded directly and NOT pre-msgpacked), dispatches by size, and
    * returns a Promise that resolves with the response value when the server's
    * matching RESPONSE arrives.
    *
    * For a single-packet REQUEST the `request_id` the server echoes back is
-   * `SHA-256(packet.get_hashable_part())[:16]` — the truncated hash of the
+   * `SHA-256(packet.get_hashable_part())[:16]`, the truncated hash of the
    * *encrypted wire packet*, computed identically on both sides. It is NOT
    * random and NOT a hash of the plaintext envelope.
    *
-   * @param {string} path - Opaque path token (e.g. `"/page/index.mu"`).
+   * @param {string} path - Opaque path token (for example `"/page/index.mu"`).
    * @param {any} [data=null] - Application value for envelope element [2]
    *   (`null` for plain GETs, an object for NomadNet form posts, an array for
-   *   LXMF `/get` rounds, a `Uint8Array` for opaque blobs …). Passed to msgpack
-   *   directly — do NOT pre-pack it.
+   *   LXMF `/get` rounds, a `Uint8Array` for opaque blobs, and more). Passed to msgpack
+   *   directly. Do NOT pre-pack it.
    * @param {object} [options]
    * @param {number} [options.timeout] - Response timeout in ms (defaults to
    *   `rtt * TRAFFIC_TIMEOUT_FACTOR + RESPONSE_MAX_GRACE_TIME_SECS * 1.125`).
@@ -1813,7 +1813,7 @@ export class Link extends EventTarget {
    *   - `direction` tells whether the bytes flow away from (request
    *     upload) or towards (response download) the caller. `loaded` /
    *     `total` are approximate logical byte counts for the current
-   *     segment; `segmentIndex` / `segmentTotal` let callers aggregate
+   *     segment, and `segmentIndex` and `segmentTotal` let callers aggregate
    *     split transfers.
    * @returns {Promise<any>} The decoded RESPONSE value.
    */
@@ -1939,7 +1939,7 @@ export class Link extends EventTarget {
    * BEFORE transmit so a same-tick (loopback) response still finds its entry.
    *
    * The caller must set `entry.handedOut = true` once it returns `promise` to
-   * its caller; until then the entry is settled quietly instead of rejected
+   * its caller. Until then the entry is settled quietly instead of rejected
    * (see `_failPendingRequest`) so no rejection is ever created without a
    * holder.
    * @param {string} requestIdHex
@@ -1995,9 +1995,9 @@ export class Link extends EventTarget {
    * Settles and removes a pending REQUEST entry with an error.
    *
    * When the response promise has been handed out to a caller, it is rejected
-   * with `error` (the caller observes the failure). When it has NOT —
-   * `request()` is still awaiting the transmit, so nobody holds the promise —
-   * rejecting it would surface as an unhandled rejection and crash the
+   * with `error` (the caller observes the failure). When it has not, the
+   * `request()` call is still awaiting the transmit, so nobody holds the promise.
+   * Rejecting it would surface as an unhandled rejection and crash the
    * process under Node's default `--unhandled-rejections=throw`. The entry is
    * then settled quietly instead, and `error` is recorded so `request()` can
    * rethrow it to the caller once the transmit settles.
@@ -2039,11 +2039,11 @@ export class Link extends EventTarget {
 
   /**
    * Removes a pending REQUEST entry after a synchronous `request()` failure
-   * (e.g. the transport refusing to send because the link is gone). The entry
-   * was registered before transmit so a same-tick loopback response finds it;
-   * if the transmit itself throws, the caller gets the thrown error and never
+   * (for example the transport refusing to send because the link is gone). The entry
+   * was registered before transmit, so a same-tick loopback response finds it.
+   * If the transmit itself throws, the caller gets the thrown error and never
    * sees `responsePromise`, so the entry's timeout timer would later reject a
-   * promise nobody holds — an unhandled rejection that crashes the process
+   * promise nobody holds, an unhandled rejection that crashes the process
    * (Node's default `--unhandled-rejections=throw`). The promise is settled
    * with `undefined` (never observed) rather than rejected for that reason.
    * @param {string} requestIdHex
@@ -2078,7 +2078,7 @@ export class Link extends EventTarget {
    * the RESPONSE (PROTOCOL-SPEC.md §11.2).
    *
    * `originalPacket` is the as-received (still-encrypted-raw) packet used to
-   * compute the request_id; `decrypted` carries the decoded plaintext payload.
+   * compute the request_id, and `decrypted` carries the decoded plaintext payload.
    *
    * @param {Packet} originalPacket
    * @param {Packet} decrypted
@@ -2240,7 +2240,7 @@ export class Link extends EventTarget {
   }
 
   /**
-   * Sends a RESPONSE packet (§11.2). Single-packet form only for now; oversized
+   * Sends a RESPONSE packet (§11.2). Single-packet form only for now, since oversized
    * responses require the §10 Resource path (advertisement flag `p`,
    * `is_response = True`).
    * @param {any} response
@@ -2280,7 +2280,7 @@ export class Link extends EventTarget {
    *
    * Decodes the msgpack `[request_id, response]` envelope, verifies element [0]
    * matches a tracked outbound REQUEST, and resolves that request's Promise.
-   * Mismatched / spurious responses are dropped — the security note in §11.2
+   * Mismatched and spurious responses are dropped. The security note in §11.2
    * makes the id check mandatory.
    * @param {Packet} decrypted
    * @private
@@ -2440,7 +2440,7 @@ export class Link extends EventTarget {
 
   /**
    * Rejects every pending REQUEST with `reason`. Called from the CLOSED status
-   * transition so callers awaiting `link.request()` don't hang.
+   * transition so callers awaiting `link.request()` do not hang.
    * @param {string} reason
    * @private
    */
@@ -2466,7 +2466,7 @@ export class Link extends EventTarget {
   }
 
   /**
-   * Removes an outgoing Resource registration (e.g. a split resource
+   * Removes an outgoing Resource registration (for example a split resource
    * advancing to its next segment, keyed by the previous segment's hash).
    * @param {Uint8Array} hash
    * @internal
@@ -2541,7 +2541,7 @@ export class Link extends EventTarget {
   /**
    * Feeds a completed segment of a split Resource into its assembler. When
    * the final segment completes, the reassembled synthetic Resource is
-   * routed like a single-segment one; a failed segment fails the whole
+   * routed like a single-segment one, and a failed segment fails the whole
    * transfer and rejects any pending REQUEST awaiting it.
    *
    * @param {import("../core/resource.js").Resource} segment

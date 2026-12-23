@@ -1,6 +1,6 @@
 /**
  * @file file.js
- * @description Node.js reference {@link FileStorageAdapter} — a
+ * @description Node.js reference {@link FileStorageAdapter}: a
  *   `StorageAdapter` (@reticulum/core, work doc #16) backed by the local
  *   filesystem.
  *
@@ -10,10 +10,10 @@
  *   <dir>/owned_ratchets/<hash>.key — own ratchet private-key rings (loadOwnedRatchets/saveOwnedRatchets)
  *   <dir>/<namespace>/<key>.bin   — one file per namespaced record (get/set/delete/keys)
  *
- * Records are written verbatim as opaque bytes; the core layer owns msgpack
+ * Records are written verbatim as opaque bytes, and the core layer owns msgpack
  * (de)serialization. Keys are hex destination hashes and namespaces are fixed
- * strings (`identities`, `ratchets`, `paths`, …), so both are filesystem-safe;
- * a guard still rejects path separators / parent traversal just in case.
+ * strings (`identities`, `ratchets`, `paths`, and more), so both are filesystem-safe, and a
+ * guard still rejects path separators and parent traversal just in case.
  *
  * Uses `node:fs/promises` so writes never block the event loop. Read methods
  * return `null`/`[]` for absent records (ENOENT) instead of throwing.
@@ -190,7 +190,7 @@ function isNotFound(e) {
 
 /**
  * Rejects path separators and parent-traversal segments so a caller-supplied
- * namespace/key can't escape its directory.
+ * namespace/key cannot escape its directory.
  * @param {string} name
  * @param {string} label
  */

@@ -5,7 +5,7 @@
  * A channel is a deterministic Reticulum {@link Identity} derived from a
  * plain-text channel name. Any party that knows the name independently arrives
  * at the same {@link Identity.identityHash} ("channel hash") and keypair, so
- * senders can encrypt to the channel and subscribers can decrypt — with no
+ * senders can encrypt to the channel and subscribers can decrypt, with no
  * server-side registration.
  *
  * Algorithm (`RFed/SPEC.md` §1):
@@ -34,7 +34,7 @@ import { LXMF_DELIVERY_NAME } from "./constants.js";
 
 /**
  * The RFC 7748 X25519 base-point u-coordinate (`9`). Used to derive a public
- * key from a private scalar — Web Crypto exposes no "derive public from
+ * key from a private scalar. Web Crypto exposes no "derive public from
  * private" primitive for X25519, so we do the scalar multiplication ourselves
  * by ECDH against the public base point.
  */
@@ -94,11 +94,11 @@ async function ed25519PublicFromSeed(seed) {
  * `SHA-256(name)` scalar used for both X25519 and Ed25519), matching the Rust
  * reference's `private_key_bundle = seed || seed` convention.
  *
- * @param {string} name - Dot-separated channel name (e.g. `"public.news.tech"`
+ * @param {string} name - Dot-separated channel name (for example `"public.news.tech"`
  *   or a `<hex>.<segments>` private channel).
  * @returns {Promise<{ identity: Identity, channelHash: Uint8Array }>}
  *   `identity` is a full Reticulum Identity (holds both private keys, so it can
- *   encrypt, decrypt, and derive its `lxmf.delivery` hash); `channelHash` is
+ *   encrypt, decrypt, and derive its `lxmf.delivery` hash), and `channelHash` is
  *   the 16-byte channel identity hash used as the rfed routing label.
  */
 export async function deriveChannel(name) {
@@ -134,12 +134,12 @@ export async function deriveChannel(name) {
 }
 
 /**
- * Computes the `lxmf.delivery` destination hash for an Identity — the 16-byte
+ * Computes the `lxmf.delivery` destination hash for an Identity: the 16-byte
  * truncated `SHA-256(name_hash("lxmf.delivery") ‖ identity_hash)`.
  *
  * For a channel message this is the LXMF `destination_hash` the sender signs
  * over (the channel's delivery address), **not** the bare channel identity
- * hash. Confusing the two is the classic rfed bug — see `RFed/SPEC.md`
+ * hash. Confusing the two is the classic rfed bug. See `RFed/SPEC.md`
  * "CANONICAL WIRE FORMAT" invariants.
  *
  * @param {Identity} identity

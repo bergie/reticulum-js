@@ -1,18 +1,18 @@
 /**
  * @file backbone.js
- * @description BackboneInterface / BackboneClientInterface — the
+ * @description BackboneInterface and BackboneClientInterface: the
  *   high-performance TCP interfaces used between transport nodes,
  *   wire-compatible with the Python reference `BackboneInterface` (work doc
  *   #34).
  *
- * Backbone speaks the same HDLC framing as the TCP interfaces; what makes it
+ * Backbone speaks the same HDLC framing as the TCP interfaces. What makes it
  * a *backbone* is the policy profile:
  *
  * - **Backbone defaults:** a 1 Gbit/s nominal bitrate guess (vs 10 Mbit/s on
  *   plain TCP), which drives interface prioritization and MTU
  *   autoconfiguration (`optimiseMtu()`), and a 1 MiB hard cap on frame size.
  * - **Fast-flapping protection:** inbound connections from a remote IP that
- *   live shorter than the flap threshold are counted; once flaps exceed the
+ *   live shorter than the flap threshold are counted. Once flaps exceed the
  *   grace count, the IP is blocked for the block time. State is shared
  *   process-wide across all backbone listeners, matching the reference.
  * - **Discovery participation:** `supportsDiscovery` is `true`, so the
@@ -24,8 +24,8 @@
  * single-threaded, multiplexed, non-blocking I/O model on every platform,
  * so these interfaces work on any OS with TCP. The fine-grained Linux TCP
  * keepalive knobs (`TCP_USER_TIMEOUT`, `TCP_KEEPINTVL`, `TCP_KEEPCNT`) are
- * not reachable from the standard `node:net` API; `socket.setKeepAlive()`
- * covers `SO_KEEPALIVE` + the initial probe delay (the same accepted gap as
+ * not reachable from the standard `node:net` API. `socket.setKeepAlive()`
+ * covers `SO_KEEPALIVE` and the initial probe delay (the same accepted gap as
  * the TCP interfaces).
  */
 
@@ -57,7 +57,7 @@ const BACKBONE_BITRATE_GUESS = 1_000_000_000;
 
 /**
  * Default fast-flapping protections, matching the Python reference:
- * connections living shorter than 20 s are counted as flaps; after 5 grace
+ * connections living shorter than 20 s are counted as flaps, and after 5 grace
  * flaps the remote IP is ignored for 12 hours.
  */
 const BLOCK_FAST_FLAPPING = true;
@@ -104,7 +104,7 @@ export function getFastFlappingState() {
 }
 
 /**
- * Clears the shared fast-flapping state. Exposed for tests; production code
+ * Clears the shared fast-flapping state. It is exposed for tests, and production code
  * relies on block expiry instead.
  */
 export function resetFastFlappingState() {
@@ -180,7 +180,7 @@ function flapSchemaProperties() {
  * @typedef {Object} BackboneInterfaceOptions
  * @property {string} [name]
  * @property {string} [listenIp] - Address to bind the listener to. Defaults
- *   to `"0.0.0.0"`; a `device` may be given instead.
+ *   to `"0.0.0.0"`, and a `device` may be given instead.
  * @property {number} [listenPort] - TCP port to listen on (`port` is an
  *   alias, matching the Python reference config option). Port 0 requests an
  *   ephemeral port.
@@ -321,7 +321,7 @@ export class BackboneInterface extends Interface {
     this.supportsDiscovery = true;
     /**
      * Transport that owns this interface, set via {@link attachTransport}.
-     * When present, spawned clients are auto-registered with it; otherwise
+     * When present, spawned clients are auto-registered with it, and otherwise
      * the caller registers them via the `"connection"` event.
      * @type {import("@reticulum/core/src/transport/transport.js").TransportCore | null}
      */
@@ -606,7 +606,7 @@ export class BackboneInterface extends Interface {
  * @property {string} [host] - Target host to connect to (initiator only).
  * @property {number} [port] - Target port to connect to (initiator only).
  * @property {any} [socket] - Existing socket to adopt (spawned by a
- *   {@link BackboneInterface}); never reconnects.
+ *   {@link BackboneInterface}), and it never reconnects.
  * @property {number} [ifacSize]
  * @property {string} [networkName] - Shared IFAC network name
  *   (`ifac_netname`).
@@ -718,7 +718,7 @@ export class BackboneClientInterface extends Interface {
     this.preferIpv6 = options.preferIpv6 === true;
     /**
      * Nominal bitrate guess for the initiator (100 Mbit/s, matching the
-     * Python reference `BackboneClientInterface.BITRATE_GUESS`); overwritten
+     * Python reference `BackboneClientInterface.BITRATE_GUESS`), and it is overwritten
      * by the parent listener when spawned by a {@link BackboneInterface}.
      * @type {number}
      */
@@ -799,7 +799,7 @@ export class BackboneClientInterface extends Interface {
    * timeout), applies TCP socket tuning, sets up the RNS streams, and
    * dispatches `connected`. Used both for the initial connection and for
    * each reconnect attempt.
-   * @returns {Promise<void>} Resolves once connected; rejects on failure.
+   * @returns {Promise<void>} Resolves once connected, and rejects on failure.
    * @protected
    */
   _establishConnection() {

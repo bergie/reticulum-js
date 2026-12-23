@@ -60,8 +60,8 @@ export const ResourceStatus = {
 const HASHMAP_IS_NOT_EXHAUSTED = 0x00;
 const HASHMAP_IS_EXHAUSTED = 0xff;
 /**
- * RESOURCE_REQ flag: the advertisement carried no hashmap at all — request
- * the initial hashmap window (RNS 1.6.0 `Resource.HASHMAP_IS_EMPTY`; a
+ * RESOURCE_REQ flag: the advertisement carried no hashmap at all, so request
+ * the initial hashmap window (RNS 1.6.0 `Resource.HASHMAP_IS_EMPTY`. A
  * sender may strip the advertisement hashmap when it exceeds the link MDU).
  */
 const HASHMAP_IS_EMPTY = 0xfe;
@@ -74,9 +74,9 @@ const HASHMAP_IS_EMPTY = 0xfe;
  */
 
 /**
- * A Reticulum Resource — a fragmented transfer riding on top of an ACTIVE Link.
+ * A Reticulum Resource: a fragmented transfer riding on top of an ACTIVE Link.
  *
- * Construct with `data` for the sender side (then `await resource.advertise()`);
+ * Construct with `data` for the sender side (then `await resource.advertise()`),
  * or via {@link Resource.accept} on the receiver side. Both sides emit
  * `progress` / `complete` / `failed` events, and expose `whenComplete()` for
  * promise-based consumers.
@@ -88,11 +88,11 @@ export class Resource extends EventTarget {
    */
   static RANDOM_HASH_SIZE = 4;
 
-  /** `RNS.Reticulum.IFAC_MIN_SIZE` — reserved IFAC bytes when computing SDU. */
+  /** `RNS.Reticulum.IFAC_MIN_SIZE` (reserved IFAC bytes when computing SDU). */
   static IFAC_MIN_SIZE = 1;
 
   /**
-   * `RNS.Packet.HEADER_MAXSIZE` — worst-case header after relay HEADER_1→HEADER_2
+   * `RNS.Packet.HEADER_MAXSIZE`: worst-case header after relay HEADER_1→HEADER_2
    * conversion: flags(1) + hops(1) + transport_id(16) + dest_hash(16) + context(1).
    */
   static HEADER_MAX_SIZE = 35;
@@ -149,8 +149,8 @@ export class Resource extends EventTarget {
   static DEFAULT_MAX_SEGMENTS = 4096;
 
   /**
-   * Ceiling on the reassembled logical size of a split Resource — the
-   * per-segment `t`/`d` caps bound each transfer, this bounds their sum.
+   * Ceiling on the reassembled logical size of a split Resource. The
+   * per-segment `t` and `d` caps bound each transfer, and this bounds their sum.
    */
   static DEFAULT_MAX_TOTAL_SIZE = 256 * 1024 * 1024;
 
@@ -183,9 +183,9 @@ export class Resource extends EventTarget {
    * (`MAX_RETRIES`, `PART_TIMEOUT_FACTOR`, `PER_RETRY_DELAY`,
    * `SENDER_GRACE_TIME`, `PROCESSING_GRACE`, `RETRY_GRACE_TIME`,
    * `PROOF_TIMEOUT_FACTOR`). The JS watchdog ticks from the link's 1 Hz
-   * watchdog instead of a per-resource thread; the semantics — bounded
+   * watchdog instead of a per-resource thread. The semantics (bounded
    * stalls, bounded retries, then a failing cancel that drops the transfer
-   * buffers — are the same.
+   * buffers) are the same.
    */
   static MAX_RETRIES = 16;
   /** Multiplier on the expected part-transfer time before a receiver retry. */
@@ -216,9 +216,9 @@ export class Resource extends EventTarget {
    * @param {Uint8Array} [options.requestId] - Associated REQUEST id (§11).
    * @param {boolean} [options.isRequest=false] - This Resource is a REQUEST body.
    * @param {boolean} [options.isResponse=false] - This Resource is a RESPONSE body.
-   * @param {boolean} [options.appFlag=false] - RNS 1.6.0 application signalling
+   * @param {boolean} [options.appFlag=false] - RNS 1.6.0 application signaling
    *   carried in the advertisement flags byte (bit 6).
-   * @param {Bzip2} [options.bz2] - Injected bz2 module; never imported by the library.
+   * @param {Bzip2} [options.bz2] - Injected bz2 module, never imported by the library.
    */
   constructor(options = {}) {
     super();
@@ -300,7 +300,7 @@ export class Resource extends EventTarget {
     this.lastActivity = Date.now();
     /** Epoch ms the current segment's advertisement was (re)sent (sender). */
     this.advSentAt = 0;
-    /** Whether any part request has arrived (sender) — adv vs transfer stall. */
+    /** Whether any part request has arrived (sender). Distinguishes advertisement from transfer stalls. */
     this._gotPartRequests = false;
   }
 
@@ -457,7 +457,7 @@ export class Resource extends EventTarget {
    * link-encrypts `prefix ‖ body`, slices into parts, and builds the hashmap.
    *
    * Integrity is always over the uncompressed `plaintext` (§10.2 step 5), even
-   * when `body` is the compressed form — the receiver decompresses before the
+   * when `body` is the compressed form, because the receiver decompresses before the
    * hash check.
    *
    * @param {Uint8Array} plaintext
@@ -585,7 +585,7 @@ export class Resource extends EventTarget {
   /**
    * Advertises the segment currently prepared on this resource. Split
    * resources call this once per segment as their predecessors' proofs
-   * arrive; single-segment resources call it once from
+   * arrive. Single-segment resources call it once from
    * {@link Resource.advertise}.
    *
    * @returns {Promise<void>}
@@ -656,9 +656,9 @@ export class Resource extends EventTarget {
   }
 
   /**
-   * Sender: fulfils an inbound RESOURCE_REQ (§10.5/§10.7) — emits the
+   * Sender: fulfils an inbound RESOURCE_REQ (§10.5 and §10.7). It emits the
    * requested RESOURCE part packets, and a RESOURCE_HMU continuation when the
-   * receiver signalled hashmap exhaustion.
+   * receiver signaled hashmap exhaustion.
    * @param {Uint8Array} body
    * @returns {Promise<void>}
    */
@@ -706,9 +706,9 @@ export class Resource extends EventTarget {
   }
 
   /**
-   * Sends one RESOURCE part packet. Parts are NOT token-encrypted — they are
-   * raw slices of the already-encrypted whole (§10.6 gotcha); `Link.send`
-   * honours that because `isLinkPacketUnencrypted(DATA, RESOURCE)` is true.
+   * Sends one RESOURCE part packet. Parts are NOT token-encrypted. They are
+   * raw slices of the already-encrypted whole (§10.6 gotcha). `Link.send`
+   * honors that because `isLinkPacketUnencrypted(DATA, RESOURCE)` is true.
    * @param {Uint8Array} part
    * @returns {Promise<void>}
    * @private
@@ -1004,7 +1004,7 @@ export class Resource extends EventTarget {
 
   /**
    * Receiver: builds and sends the next RESOURCE_REQ for missing parts
-   * (§10.5). Windowed stop-and-wait for Phase 2 — requests up to `window`
+   * (§10.5). Windowed stop-and-wait for Phase 2. It requests up to `window`
    * outstanding missing parts, then waits for them before requesting more.
    * @returns {Promise<void>}
    */
@@ -1061,12 +1061,12 @@ export class Resource extends EventTarget {
   }
 
   /**
-   * Receiver: the request window drained while the transfer is healthy —
-   * grow the window toward its ceiling and probe the achieved transfer rate
+   * Receiver: the request window drained while the transfer is healthy.
+   * Grow the window toward its ceiling and probe the achieved transfer rate
    * to pick that ceiling (Python `Resource.receive_part` window adaptation).
    * Fast links escalate the ceiling to the large fast window (75 parts per
-   * round-trip vs the initial 4 — a ~19× drain-rate difference that decides
-   * whether concurrent transfers pile up on a busy node); very slow links
+   * round-trip instead of the initial 4, about 19 times the drain rate, which decides
+   * whether concurrent transfers pile up on a busy node). Very slow links
    * are pinned to the small window.
    * @param {number} nowMs Epoch ms of the drain.
    * @private
@@ -1103,7 +1103,7 @@ export class Resource extends EventTarget {
   /**
    * Sends a RESOURCE_REQ (§10.5). `flag` selects HASHMAP_IS_NOT_EXHAUSTED,
    * HASHMAP_IS_EXHAUSTED (body carries `last_map_hash`) or HASHMAP_IS_EMPTY
-   * (RNS 1.6.0, no map hashes — request the initial hashmap window).
+   * (RNS 1.6.0: no map hashes, request the initial hashmap window).
    * @param {Uint8Array[]} mapHashes
    * @param {number} flag
    * @param {Uint8Array|null} lastMapHash
@@ -1344,7 +1344,7 @@ export class Resource extends EventTarget {
   // -----------------------------------------------------------------------
 
   /**
-   * Cancels the resource. Sender emits RESOURCE_ICL; receiver cancels locally
+   * Cancels the resource. The sender emits RESOURCE_ICL, and the receiver cancels locally
    * (an ordinary receiver cancel does NOT emit RESOURCE_RCL per §10.9).
    * @returns {Promise<void>}
    */
@@ -1456,7 +1456,7 @@ export class Resource extends EventTarget {
    * complete, so the resource fails and drops its transfer buffers. Without
    * this a torn-down link is retained by its own resource maps, and the
    * buffers (encrypted payload slices on the sender, accumulated received
-   * parts on the receiver) leak for the lifetime of the object — which
+   * parts on the receiver) leak for the lifetime of the object, which
    * compounds into multi-GB heap growth when links fail in a storm (the
    * lille-oe OOM of 2026-10-17).
    * @param {string} [reason]
@@ -1479,21 +1479,21 @@ export class Resource extends EventTarget {
   /**
    * One watchdog step, driven by the owning link's 1 Hz watchdog tick while
    * the transfer is registered on it (Python `Resource.__watchdog_job`
-   * parity — there it runs as a per-resource thread instead).
+   * parity, where it runs as a per-resource thread instead).
    *
    * Sender side: an advertisement nobody requested is retried a bounded
-   * number of times, then cancelled; a transfer whose part requests dried up
+   * number of times, then cancelled. A transfer whose part requests dried up
    * is cancelled after the whole retry window (`rtt × traffic-timeout ×
-   * max-retries + grace`) elapses with no activity — this also bounds the
+   * max-retries + grace`) elapses with no activity. This also bounds the
    * final proof wait, which Python tightens with `PROOF_TIMEOUT_FACTOR`
-   * (the tighter bound only speeds recovery; the max window already covers
+   * (the tighter bound only speeds recovery, and the max window already covers
    * it).
    *
    * Receiver side: a part stall longer than `PART_TIMEOUT_FACTOR` × the
    * expected transfer time re-requests the missing parts (resetting the
-   * window); exhausted retries cancel the transfer. Without this, a stalled
-   * peer on a keepalive-sustained link — alive at the link layer, wedged at
-   * the application layer — held its half-received parts (receiver) or its
+   * window). Exhausted retries cancel the transfer. Without this, a stalled
+   * peer on a keepalive-sustained link (alive at the link layer, wedged at
+   * the application layer) held its half-received parts (receiver) or its
    * full payload and encrypted part slices (sender) forever: links whose
    * endpoints keep answering keepalives never go stale, so nothing else
    * would ever release the buffers. Each retried sync cycle then
@@ -1609,7 +1609,7 @@ export class Resource extends EventTarget {
 
   /**
    * Watchdog cancel: fails the resource (dropping its transfer buffers via
-   * the shared failure path). Fire-and-forget — the §10.9 ICL a sender
+   * the shared failure path). Fire-and-forget: the §10.9 ICL a sender
    * cancel emits is best-effort, exactly like every other cancel here.
    * @param {string} reason
    * @private
@@ -1622,11 +1622,11 @@ export class Resource extends EventTarget {
   /**
    * Marks the resource failed: unregisters it from its link's transfer map,
    * drops the transfer buffers (the encrypted part slices on the sender, the
-   * accumulated received parts on the receiver — and the sender's payload:
+   * accumulated received parts on the receiver, and the sender's payload:
    * nothing can complete once failed), and emits `failed` so
    * `whenComplete()` waiters observe it. Without the unregister, a
    * cancelled/rejected/corrupt resource stayed pinned in the link's map
-   * until the link itself closed — and links whose endpoints keep answering
+   * until the link itself closed, and links whose endpoints keep answering
    * keepalives never close.
    * @param {string} reason @private
    */
@@ -1659,7 +1659,7 @@ export class Resource extends EventTarget {
  * proof) tied to its siblings by the first segment's hash (`o`). The
  * assembler stashes completed segments in order and, when the final segment
  * arrives, produces a synthetic COMPLETE Resource carrying the reassembled
- * payload plus the segment-1 metadata — which the Link routes exactly like
+ * payload plus the segment-1 metadata, which the Link routes exactly like
  * a single-segment resource.
  *
  * Split resources transfer segments strictly one at a time (the sender
@@ -1671,7 +1671,7 @@ export class SplitResourceAssembler {
    * @param {Resource} firstSegment - The first accepted segment.
    * @param {object} [options]
    * @param {number} [options.maxTotalSize] - Cap on the reassembled
-   *   logical size; the per-segment accept checks bound each transfer, this
+   *   logical size. The per-segment accept checks bound each transfer, and this
    *   bounds their sum.
    */
   constructor(firstSegment, options = {}) {

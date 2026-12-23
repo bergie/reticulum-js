@@ -37,7 +37,7 @@ import { LogLevel, log } from "../utils/log.js";
  * @property {boolean} online - Whether the interface is currently connected.
  * @property {number} bitrate - Nominal physical bitrate in bits/s.
  * @property {number|null} gravity - Per-interface path preference weight
- *   (`Interface.gravity`); higher = preferred when the same announce is heard
+ *   (`Interface.gravity`). A higher value is preferred when the same announce is heard
  *   on multiple interfaces. `null` until `Reticulum.addInterface` applies the
  *   default.
  * @property {number} rxb - Total bytes received (post-framing RNS packet
@@ -159,7 +159,7 @@ function reconnectSchemaProperties() {
 /**
  * Node-global ingress-control overrides accepted by the {@link Reticulum}
  * constructor's `ingressControl` config block (camelCase forms of the
- * node-level `ic_*` options, which apply to every interface — there is no
+ * node-level `ic_*` options, which apply to every interface, since there is no
  * per-interface form of these).
  *
  * @typedef {Object} IngressControlConfig
@@ -184,15 +184,15 @@ function reconnectSchemaProperties() {
  */
 
 /**
- * Wall-clock seconds — the JavaScript equivalent of the Python reference's
+ * Wall-clock seconds: the JavaScript equivalent of the Python reference's
  * `time.time()` used for its `*_freq_deque` sampling and ingress-control
  * gates.
  *
  * This deliberately does NOT use `performance.timeOrigin +
  * performance.now()` despite its sub-millisecond resolution: that composite
  * value proved non-monotonic in practice (on Android/Termux it jumps
- * backwards by whole seconds under async load, e.g. during proof-of-work
- * mining churn), which corrupts every span/window computed from it —
+ * backwards by whole seconds under async load, for example during proof-of-work
+ * mining churn), which corrupts every span and window computed from it.
  * Python's `time.time()` is plain wall clock, and so is this.
  *
  * @returns {number} Epoch seconds.
@@ -206,7 +206,7 @@ function nowSec() {
  *
  *   - fewer than `minSample + 1` samples → 0
  *   - a sample older than `decaySeconds` decays (is dropped for the *next*
- *     call — the current reading still uses the pre-drop sample count)
+ *     call, because the current reading still uses the pre-drop sample count)
  *   - non-positive span → 0 (guards same-tick sampling)
  *
  * @param {number[]} deque Ring of arrival timestamps (seconds).
@@ -236,7 +236,7 @@ export class Interface extends EventTarget {
    * The base schema declares the options common to every interface (`name`,
    * `ifacSize`). Subclasses extend it with their own options via
    * `super.getConfigurationSchema()` + spread, and intentionally omit
-   * internal-only options (e.g. an adopted socket).
+   * internal-only options (for example an adopted socket).
    * @returns {Record<string, any>} A JSON Schema object.
    */
   static getConfigurationSchema() {
@@ -293,15 +293,15 @@ export class Interface extends EventTarget {
 
   /**
    * Minimal structural shape of the host transport handle stored in the
-   * `socket` field below. Concrete interfaces refine it per platform — a
+   * `socket` field below. Concrete interfaces refine it per platform (a
    * `node:net` socket in `@reticulum/node`, a standard `WebSocket` in the
-   * WebSocket client interface — while shared send paths rely only on the
+   * WebSocket client interface), while shared send paths rely only on the
    * members listed here. All members are optional because not every host
    * handle provides them.
    * @typedef {object} InterfaceSocket
    * @property {boolean} [writable] Whether the handle currently accepts writes.
    * @property {(data: string, cb?: (err?: Error | null) => void) => unknown} [write]
-   *     Write data out; `cb` fires once the data is handed to the host.
+   *     Write data out. `cb` fires once the data is handed to the host.
    * @property {() => void} [close] Graceful close.
    * @property {() => void} [destroy] Immediate teardown.
    */
@@ -323,7 +323,7 @@ export class Interface extends EventTarget {
 
   /**
    * Whether this interface is the initiator (the outbound dialer). Only
-   * initiators reconnect; adopted/server-spawned sockets never do.
+   * initiators reconnect. Adopted and server-spawned sockets never do.
    * @type {boolean}
    */
   initiator = false;
@@ -339,8 +339,8 @@ export class Interface extends EventTarget {
    * (default 62500). Each interface overrides this with its medium's rate.
    *
    * Used by `TransportCore.prioritizeInterfaces()` to order the interface set
-   * highest-bitrate-first; the per-bitrate link-timeout and
-   * announce-rate-limit behaviours that also build on it are tracked as
+   * highest-bitrate-first. The per-bitrate link-timeout and
+   * announce-rate-limit behaviors that also build on it are tracked as
    * Phase 2 of work doc #20. Configured bitrates below
    * {@link Reticulum.MINIMUM_BITRATE} are ignored.
    * @type {number}
@@ -369,8 +369,8 @@ export class Interface extends EventTarget {
    * Per-interface path preference weight (default 0 via
    * `Reticulum.defaultGravity`). When the same announce reaches this node
    * over multiple interfaces, the path table prefers the entry learned via
-   * the higher-gravity interface (e.g. a wired backbone over a slow radio
-   * link). `null` means "no preference" — {@link import("../core/reticulum.js").Reticulum}
+   * the higher-gravity interface (for example a wired backbone over a slow radio
+   * link). `null` means "no preference". {@link import("../core/reticulum.js").Reticulum}
    * substitutes its `defaultGravity` at `addInterface` time.
    * @type {number|null}
    */
@@ -413,9 +413,9 @@ export class Interface extends EventTarget {
   static IC_PR_BURST_FREQ = 8;
   /**
    * Quiet evaluations required to unlatch a PR burst after the hold
-   * (`ic_pr_burst_cooldown` = 3; any above-threshold evaluation resets it).
+   * (`ic_pr_burst_cooldown` is 3, and any above-threshold evaluation resets it).
    * Anti-flapping hysteresis added upstream in "Improved PR ingress
-   * limiter" — the announce limiter has no cooldown.
+   * limiter". The announce limiter has no cooldown.
    * @type {number}
    */
   static IC_PR_BURST_COOLDOWN_SECS = 3;
@@ -438,7 +438,7 @@ export class Interface extends EventTarget {
   static MAX_HELD_ANNOUNCES = 256;
   /**
    * Minimum deque samples before a frequency is reported
-   * (`IC_DEQUE_MIN_SAMPLE` = 2 — i.e. > 2 samples).
+   * (`IC_DEQUE_MIN_SAMPLE` is 2, that is, greater than 2 samples).
    * @type {number}
    */
   static IC_DEQUE_MIN_SAMPLE = 2;
@@ -446,21 +446,21 @@ export class Interface extends EventTarget {
   /**
    * Whether the hardware MTU is autoconfigured from the nominal bitrate by
    * {@link optimiseMtu} (matching the Python reference's `AUTOCONFIGURE_MTU`).
-   * Off on the base class; transport-grade interfaces (Local, TCP, Backbone)
+   * Off on the base class. Transport-grade interfaces (Local, TCP, Backbone)
    * opt in.
    * @type {boolean}
    */
   autoconfigureMtu = false;
 
   /**
-   * The hardware MTU of this interface in bytes — the largest frame the
+   * The hardware MTU of this interface in bytes: the largest frame the
    * medium can carry in one piece (`HW_MTU` in the reference
-   * implementations; `None`/`null` means unbounded/unknown).
+   * implementations. `None` and `null` mean unbounded or unknown).
    *
-   * Unlike the Python reference (a class-level constant re-`optimise`d per
+   * Unlike the Python reference (a class-level constant, re-optimized per
    * instance), this is an instance field set by {@link optimiseMtu} or the
-   * subclass constructor; interfaces with a fixed medium MTU initialize it
-   * directly (e.g. RNode's 508).
+   * subclass constructor, and interfaces with a fixed medium MTU initialize it
+   * directly (for example RNode's 508).
    * @type {number|null}
    */
   hwMtu = null;
@@ -469,8 +469,8 @@ export class Interface extends EventTarget {
    * Autoconfigures {@link hwMtu} from the nominal {@link bitrate} when
    * {@link autoconfigureMtu} is set, using the reference implementations'
    * bitrate→MTU table (faster media amortize framing overhead over larger
-   * frames). With autoconfiguration off this is a no-op — a subclass that
-   * set a fixed `hwMtu` keeps it.
+   * frames). With autoconfiguration off this is a no-op, and a subclass that
+   * has set a fixed `hwMtu` keeps it.
    *
    * Called by interface constructors and by the node setup once the
    * configured bitrate is known (the Python reference calls `optimise_mtu()`
@@ -547,7 +547,7 @@ export class Interface extends EventTarget {
   icPrBurstActivated = 0;
   /** Remaining quiet evaluations before a latched PR burst unlatches. */
   icPrBurstCooldown = 0;
-  /** Earliest held-announce release time (seconds); set on burst activation. */
+  /** Earliest held-announce release time (seconds), set on burst activation. */
   icHeldRelease = 0;
 
   // ------------------------------------------------------------------
@@ -599,8 +599,8 @@ export class Interface extends EventTarget {
   /**
    * Applies node-global ingress-control overrides to this interface (the
    * reference implementations apply node-level `ic_*` defaults to every
-   * interface — there is no per-interface config for these). Only keys
-   * present in `overrides` are assigned; absent keys keep the class
+   * interface, since there is no per-interface config for these). Only keys
+   * present in `overrides` are assigned, and absent keys keep the class
    * constants. Called by
    * {@link import("../core/reticulum.js").Reticulum#addInterface} when the
    * node was constructed with an `ingressControl` config block. These are
@@ -633,8 +633,8 @@ export class Interface extends EventTarget {
   /**
    * Buffers an announce for delayed processing while an ingress burst is
    * latched. Announces at or beyond `PATHFINDER_M - 1` (127) hops are
-   * dropped rather than held; a destination already in the table always
-   * replaces its entry (newest emission wins); beyond
+   * dropped rather than held. A destination already in the table always
+   * replaces its entry (newest emission wins). Beyond
    * {@link icMaxHeldAnnounces} distinct destinations, new ones are silently
    * dropped.
    *
@@ -716,7 +716,7 @@ export class Interface extends EventTarget {
   }
 
   /**
-   * Records an outbound announce into {@link oaFreqDeque}; counted by
+   * Records an outbound announce into {@link oaFreqDeque}. It is counted by
    * `TransportCore.broadcast` at the transmit chokepoint, and surfaced as
    * {@link outgoingAnnounceFrequency} for the future announce-rate-table
    * work (#31 step 6).
@@ -748,7 +748,7 @@ export class Interface extends EventTarget {
   }
 
   /**
-   * Records an outbound `path?` request into {@link opFreqDeque}; consumed by
+   * Records an outbound `path?` request into {@link opFreqDeque}. It is consumed by
    * egress PR limiting (work doc #31 step 4).
    * @param {boolean} [fromSpawned] Internal: true when called on a parent.
    */
@@ -764,7 +764,7 @@ export class Interface extends EventTarget {
 
   /**
    * Incoming announce rate in Hz over the current sample window. Returns 0
-   * with fewer than {@link Interface.IC_DEQUE_MIN_SAMPLE}+1 samples; a sample
+   * with fewer than {@link Interface.IC_DEQUE_MIN_SAMPLE}+1 samples, and a sample
    * older than {@link arFreqDecay} decays out of the window.
    * @returns {number}
    */
@@ -808,7 +808,7 @@ export class Interface extends EventTarget {
   /**
    * Records a generic protocol violation on this interface: malformed
    * packets, invalid announce signatures, tagless / oversized path requests,
-   * undecodable MTU signalling, inbound processing exceptions. Increments
+   * undecodable MTU signaling, inbound processing exceptions. Increments
    * {@link protocolViolations}, logs at DEBUG, and returns `null` so it
    * chains as the `return` value at every drop site.
    *
@@ -859,10 +859,10 @@ export class Interface extends EventTarget {
   /**
    * Whether announce ingress should be limited right now. Latches a burst
    * when the incoming announce frequency exceeds the threshold for the
-   * interface's age — stricter ({@link icBurstFreqNew}) during the first
+   * interface's age, stricter ({@link icBurstFreqNew}) during the first
    * {@link icNewTime} seconds. Once latched, stays limiting for at least
    * {@link icBurstHold} seconds and until the frequency drops back below the
-   * threshold; the call that
+   * threshold. The call that
    * unlatches still reports `true` (mirroring the Python reference: the
    * next packet after it flows normally).
    *
@@ -906,12 +906,12 @@ export class Interface extends EventTarget {
    * cooldown hysteresis). Latches when the incoming PR frequency exceeds the
    * age-dependent threshold ({@link icPrBurstFreqNew} during the first
    * {@link icNewTime} seconds, {@link icPrBurstFreq} after). Once latched,
-   * stays limiting for at least {@link icBurstHold} seconds; after the hold,
+   * stays limiting for at least {@link icBurstHold} seconds. After the hold,
    * unlatching takes {@link Interface.IC_PR_BURST_COOLDOWN_SECS}+1 consecutive
-   * below-threshold evaluations — any above-threshold evaluation resets the
+   * below-threshold evaluations, and any above-threshold evaluation resets the
    * cooldown (anti-flapping at the boundary). Consumers: `TransportCore`
    * drops unique-tag path requests while a burst is latched (work doc #31
-   * step 2 — the inline-processing equivalent of an ingress-limited
+   * step 2, the inline-processing equivalent of an ingress-limited
    * traffic-class demotion).
    *
    * @returns {boolean}
@@ -966,7 +966,7 @@ export class Interface extends EventTarget {
   ifacNetkey = null;
   /**
    * IFAC field size in bytes. When a network name / passphrase is set this
-   * auto-defaults to {@link DEFAULT_IFAC_SIZE}; 0 with no shared secret
+   * auto-defaults to {@link DEFAULT_IFAC_SIZE}, and 0 with no shared secret
    * disables IFAC entirely.
    * @type {number}
    */
@@ -974,14 +974,14 @@ export class Interface extends EventTarget {
   /**
    * Per-interface default IFAC size (bytes) when IFAC is enabled but no
    * explicit `ifacSize` was given. Subclasses override (16 for
-   * Auto/Backbone, 8 for AX.25 in the reference implementations); the base
+   * Auto and Backbone, 8 for AX.25 in the reference implementations), and the base
    * default of 16 matches the common case.
    * @type {number}
    */
   DEFAULT_IFAC_SIZE = 16;
   /**
    * Derived IFAC Ed25519 identity (only its signing ability is used).
-   * Populated lazily by {@link _ensureIfacMaterial}; `null` while IFAC is
+   * Populated lazily by {@link _ensureIfacMaterial}, and it is `null` while IFAC is
    * disabled or before first use.
    * @type {import("../core/identity.js").Identity|null}
    */
@@ -1047,7 +1047,7 @@ export class Interface extends EventTarget {
   /**
    * Dials the peer and sets up the RNS streams, resolving once connected and
    * dispatching `connected`. Implemented by reconnect-capable client
-   * subclasses; used both for the initial connection and each reconnect
+   * subclasses. It is used both for the initial connection and each reconnect
    * attempt by the shared {@link Interface._runReconnectLoop}.
    * @returns {Promise<void>}
    * @protected
@@ -1070,13 +1070,13 @@ export class Interface extends EventTarget {
    * attached.
    *
    * The base implementation is a no-op. Interfaces that spawn sub-interfaces
-   * dynamically — notably {@link AutoInterface}, which discovers peers and
-   * spawns one per peer — override it to remember the transport so the spawned
+   * dynamically (notably {@link AutoInterface}, which discovers peers and
+   * spawns one per peer) override it to remember the transport so the spawned
    * peers can be auto-registered without a separate `Reticulum` global (the
    * reference implementations use their global Transport registry for this).
    *
-   * Overriders should also register any peers spawned before the transport was
-   * attached, so the `addInterface`/`connect` call order doesn't matter.
+   * Overriders must also register any peers spawned before the transport was
+   * attached, so the `addInterface` and `connect` call order does not matter.
    * @param {import("../transport/transport.js").TransportCore} _transport
    */
   attachTransport(_transport) {}
@@ -1108,11 +1108,11 @@ export class Interface extends EventTarget {
 
   /**
    * Seals raw (un-IFACed) wire bytes for transmit. No-op passthrough when
-   * IFAC is disabled; otherwise derives the IFAC material on first use, then
+   * IFAC is disabled. Otherwise it derives the IFAC material on first use, then
    * signs, sets the `ifac_flag`, inserts the IFAC field and XOR-masks the
    * packet. Subclasses/interfaces call this at the chokepoint where a packet
-   * is serialised to bytes, just before framing.
-   * @param {Uint8Array} raw Serialised, unsealed wire bytes.
+   * is serialized to bytes, just before framing.
+   * @param {Uint8Array} raw Serialized, unsealed wire bytes.
    * @returns {Promise<Uint8Array>} The bytes to put on the medium.
    * @protected
    */
@@ -1132,9 +1132,9 @@ export class Interface extends EventTarget {
    * Verifies and unseals inbound raw wire bytes.
    *
    * Enforces the flag-presence rules: an IFAC-enabled interface drops a
-   * flag-clear packet, and a plain interface drops a flag-set packet — both
+   * flag-clear packet, and a plain interface drops a flag-set packet. Both
    * return `null` (silent drop). For an IFAC interface it then unmasks,
-   * strips the IFAC and verifies it by re-signing; a mismatch also yields
+   * strips the IFAC and verifies it by re-signing, and a mismatch also yields
    * `null`. Subclasses/interfaces call this at the chokepoint where a frame
    * has been unframed to bytes, just before `Packet.deserialize`.
    * @param {Uint8Array} raw Sealed or plain wire bytes straight off the medium.
@@ -1209,7 +1209,7 @@ export class Interface extends EventTarget {
   /**
    * Records an outbound packet against {@link txb}. Subclasses (or the
    * interface's outbound stream `write` callback) call this at the point a
-   * packet is handed to the medium — the single chokepoint where every
+   * packet is handed to the medium, the single chokepoint where every
    * transmitted packet passes, whether sent via {@link send}, the transport
    * router, or a broadcast.
    *
@@ -1402,8 +1402,8 @@ export class Interface extends EventTarget {
   /**
    * Called when the underlying connection drops (the inbound stream ends or
    * errors). For an initiator with auto-reconnect enabled and not deliberately
-   * detached, dispatches `disconnected` and kicks off the reconnect loop;
-   * otherwise dispatches a terminal `closed` event — matching the Python
+   * detached, dispatches `disconnected` and kicks off the reconnect loop, and
+   * otherwise dispatches a terminal `closed` event, matching the Python
    * reference, which reconnects the initiator on any termination and tears
    * down (non-reconnecting) everyone else.
    * @protected

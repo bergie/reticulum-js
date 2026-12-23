@@ -45,18 +45,18 @@ import { PathState, RoutingTable } from "./router.js";
 
 /**
  * Network MTU in bytes (protocol-fixed). Kept locally to avoid a
- * transport↔reticulum import cycle; the canonical static lives on
+ * transport and reticulum import cycle, and the canonical static lives on
  * {@link import("../core/reticulum.js").Reticulum}.
  */
 const MTU = 500;
 /**
- * Base per-hop timeout in seconds (protocol-fixed). See {@link MTU} note on
- * why it's mirrored here.
+ * Base per-hop timeout in seconds (protocol-fixed). See the {@link MTU} note on
+ * why it is mirrored here.
  */
 const DEFAULT_PER_HOP_TIMEOUT_SECS = 6;
 /**
- * Minimum acceptable interface bitrate in bits/s (protocol-fixed). See
- * {@link MTU} note on why it's mirrored here.
+ * Minimum acceptable interface bitrate in bits/s (protocol-fixed). See the
+ * {@link MTU} note on why it is mirrored here.
  */
 const MINIMUM_BITRATE = 5;
 
@@ -128,7 +128,7 @@ export class TransportCore extends EventTarget {
 
     /**
      * Selective persistence coordinator (#16). Set by `Reticulum` after it
-     * constructs the adapter-backed Persistor; stays null when persistence is
+     * constructs the adapter-backed Persistor, and it stays null when persistence is
      * disabled. `sendPacket` notifies it whenever we transmit to a real
      * (non-link) destination so the peer is remembered across restarts.
      * @type {import("../storage/persistor.js").Persistor|null}
@@ -285,7 +285,7 @@ export class TransportCore extends EventTarget {
    * interface its path was learned through), this sort does **not** change
    * *which* interface carries a given routed packet. It governs **iteration
    * order**: PLAIN/GROUP broadcasts and any "first available" walk now visit
-   * higher-bitrate interfaces first. The genuine per-bitrate behaviours
+   * higher-bitrate interfaces first. The genuine per-bitrate behaviors
    * (link timeouts, announce rate limiting) build on this and are tracked as
    * Phase 2 of work doc #20.
    *
@@ -367,7 +367,7 @@ export class TransportCore extends EventTarget {
 
   /**
    * Caches or refreshes a learned peer identity (the former
-   * `Destination.remember`, now instance-scoped). Dependent packages should call this through the
+   * `Destination.remember`, now instance-scoped). Dependent packages must call this through the
    * `Reticulum` instance (`rns.transport.rememberIdentity(…)`) instead of the
    * deprecated static so a fragmented install (two physical core copies)
    * still shares one state.
@@ -664,13 +664,13 @@ export class TransportCore extends EventTarget {
    * hash recomputation to {@link Identity.validateAnnounce} (steps 1-3), then
    * performs the public-key collision rejection (step 4) and caches the
    * identity / app_data / ratchet (step 6). Forged or malformed announces are
-   * dropped silently; a validated announce is also dispatched as an `announce`
+   * dropped silently, and a validated announce is also dispatched as an `announce`
    * event for application-layer handlers (§4.4 name_hash filtering, contact
    * list population, etc.).
    *
    * @param {import("../core/packet.js").Packet} packet
    * @param {import("../interfaces/base.js").Interface|null} receivingInterface
-   *   Interface the announce arrived on; recorded as the outbound interface
+   *   Interface the announce arrived on, recorded as the outbound interface
    *   for the learned path.
    * @private
    */
@@ -843,10 +843,10 @@ export class TransportCore extends EventTarget {
    * {@link PacketReceipt} tracked for the proved outbound DATA packet.
    *
    * The PROOF's `dest_hash` is the 16-byte truncation of the proved packet's
-   * hash; the receipt is looked up by that key, then the proof body is
+   * hash, and the receipt is looked up by that key, then the proof body is
    * length-dispatched (96 B explicit / 64 B implicit) and the Ed25519
    * signature verified. On success the receipt is marked delivered and its
-   * callback fired; otherwise the proof is dropped silently (no NACK, §6.5.5).
+   * callback fired, and otherwise the proof is dropped silently (no NACK, §6.5.5).
    *
    * @param {import("../core/packet.js").Packet} packet
    * @private
@@ -886,7 +886,7 @@ export class TransportCore extends EventTarget {
   /**
    * Lazily computes and caches the well-known `rnstransport.path.request`
    * destination hash. Every node resolves this identically via the PLAIN
-   * recipe (§1.4.3, identity == None) — verified constant
+   * recipe (§1.4.3, identity == None), a verified constant
    * `6b9f66014d9853faab220fba47d02761`.
    *
    * @returns {Promise<Uint8Array>}
@@ -908,8 +908,8 @@ export class TransportCore extends EventTarget {
 
   /**
    * Minimum interval in seconds between *automated* path re-requests for the
-   * same destination. User-initiated {@link requestPath} calls are not gated
-   * — the reference implementations apply the same discipline only in their
+   * same destination. User-initiated {@link requestPath} calls are not gated.
+   * The reference implementations apply the same discipline only in their
    * automated rediscovery paths.
    */
   static PATH_REQUEST_MIN_INTERVAL_SECS = 20;
@@ -924,7 +924,7 @@ export class TransportCore extends EventTarget {
   /**
    * Whether stamps on announces and path requests are checked and validated
    * (`Transport.STAMPS_ENABLED`, upstream 1.6.0 default: on). Checking never
-   * rejects traffic — it parses/verifies and records stamp metadata.
+   * rejects traffic. It parses and verifies stamps, and records stamp metadata.
    */
   static STAMPS_ENABLED = true;
   /**
@@ -978,7 +978,7 @@ export class TransportCore extends EventTarget {
    */
   static LR_COST = DEFAULT_LR_COST;
   /**
-   * Global hard cap on signalled link request costs, separate from the
+   * Global hard cap on signaled link request costs, separate from the
    * detached-stamp cost cap (`Transport.LINK_COST_CAP` = 40).
    */
   static LINK_COST_CAP = 40;
@@ -1047,7 +1047,7 @@ export class TransportCore extends EventTarget {
   /**
    * The transport instance identity hash used for the `transport_id` slot of
    * emitted path requests. Python's `Transport.identity` is a persisted node
-   * identity; ours is an ephemeral per-instance value — on a leaf node the
+   * identity, while ours is an ephemeral per-instance value. On a leaf node the
    * slot is only consulted by transport nodes for path invalidation, so
    * stability across restarts is not load-bearing. Persisted transport
    * identities can be injected here once identity lifecycle lands in core.
@@ -1105,14 +1105,14 @@ export class TransportCore extends EventTarget {
    * Sends a `path?` request for a destination we have no route to (§7.1).
    *
    * RNS 1.6.0 form: `target_dest_hash(16) || transport_id(16) || tag(16)`
-   * (48 bytes) — path requests always carry the requesting transport's id
+   * (48 bytes). Path requests always carry the requesting transport's id
    * from this version on. When `STAMP_PATH_REQUESTS` is on, a 16-byte stamp
    * extension (`[0xC1][0x00] ‖ stamp(14)`) mined at `PR_VALUE` is appended
    * (64 bytes). The tag makes the request unique enough for relay dedup
-   * (§7.2.2); a fresh random tag is drawn per request so re-requests for the
-   * same destination aren't suppressed as duplicates.
+   * (§7.2.2). A fresh random tag is drawn per request so re-requests for the
+   * same destination are not suppressed as duplicates.
    *
-   * Not rate-limited per se; automated callers should use
+   * Not rate-limited per se, so automated callers must use
    * {@link requestPathAuto}, which enforces the `PATH_REQUEST_MIN_INTERVAL_SECS` minimum
    * interval per destination.
    *
@@ -1176,7 +1176,7 @@ export class TransportCore extends EventTarget {
    * discipline: skipped entirely while a usable path is already known, and
    * rate-limited to one request per {@link TransportCore.PATH_REQUEST_MIN_INTERVAL_SECS}
    * seconds per destination. Use for machine-triggered re-discovery (link
-   * failures, delivery retries); user-initiated discovery uses
+   * failures, delivery retries), and user-initiated discovery uses
    * {@link requestPath} directly.
    *
    * @param {Uint8Array} destinationHash - 16-byte destination to discover.
@@ -1209,9 +1209,9 @@ export class TransportCore extends EventTarget {
   /**
    * Handles an inbound `path?` request (§7.2) for the leaf minimum (branch 1):
    *
-   *   - parse `target_dest_hash` and `tag_bytes` (length-detected per §7.2.1);
-   *   - drop tagless requests;
-   *   - dedup on `(target, tag)` so retransmits don't storm (§7.2.2);
+   *   - parse `target_dest_hash` and `tag_bytes` (length-detected per §7.2.1),
+   *   - drop tagless requests,
+   *   - dedup on `(target, tag)` so retransmits do not storm (§7.2.2),
    *   - if the target is one of our own local destinations, answer with a
    *     path-response announce (§7.2.4).
    *
@@ -1415,7 +1415,7 @@ export class TransportCore extends EventTarget {
    * @returns {Promise<import("../core/packet_receipt.js").PacketReceipt|null>}
    *   The tracked proof receipt for an opportunistic CTX_NONE DATA packet
    *   (awaitable via {@link import("../core/packet_receipt.js").PacketReceipt#whenSettled}),
-   *   or `null` for any other packet (link DATA, announces, …).
+   *   or `null` for any other packet (link DATA, announces, and more).
    */
   async sendPacket(packet, linkId = null) {
     // §RNS 1.5.0: a packet whose hop count has already reached PATHFINDER_M
@@ -1621,7 +1621,7 @@ export class TransportCore extends EventTarget {
    * Whether links we initiate propose the next-hop interface's hardware MTU
    * for discovery (`RNS.Reticulum.LINK_MTU_DISCOVERY`, upstream default: on).
    * With discovery on, a link to a destination whose path egresses through an
-   * interface with a known `hwMtu` signals that MTU in the LINKREQUEST; the
+   * interface with a known `hwMtu` signals that MTU in the LINKREQUEST, and the
    * responder adopts it and echoes it in the LRPROOF. Off, links always
    * signal the protocol MTU (500).
    */
@@ -1631,8 +1631,8 @@ export class TransportCore extends EventTarget {
    * The hardware MTU of the interface the path to the destination egresses
    * through (Python `Transport.next_hop_interface_hw_mtu`), or `null` when no
    * usable path or no interface MTU is known. Only interfaces that
-   * autoconfigure their MTU (or carry a fixed one, e.g. RNode's 508) expose a
-   * value — matching Python's `AUTOCONFIGURE_MTU or FIXED_MTU` gate.
+   * autoconfigure their MTU (or carry a fixed one, for example RNode's 508) expose a
+   * value, matching Python's `AUTOCONFIGURE_MTU or FIXED_MTU` gate.
    * @param {Uint8Array} destinationHash
    * @returns {number|null}
    */
@@ -1691,9 +1691,9 @@ export class TransportCore extends EventTarget {
    * The bitrate of the slowest currently-online interface, in bits/s, or
    * `null` when no online interface reports a usable bitrate.
    *
-   * The reference implementations cache this from their transport jobs loop;
-   * JS has no jobs loop on the leaf path, so this is computed on read by
-   * iterating the live interface set — cheap (the set is walked by
+   * The reference implementations cache this from their transport jobs loop,
+   * but JS has no jobs loop on the leaf path, so this is computed on read by
+   * iterating the live interface set, which is cheap (the set is walked by
    * {@link prioritizeInterfaces} already) and never stale. Add/remove and
    * online transitions are already reflected through `addInterface` /
    * `removeInterface` / the `closed` event wiring, so no extra listeners are
@@ -1721,8 +1721,8 @@ export class TransportCore extends EventTarget {
    * `2 * (MTU * 8 / max(lowest_bitrate, MINIMUM_BITRATE)) +
    * DEFAULT_PER_HOP_TIMEOUT_SECS`, or `0` when no online interface bitrate is known.
    *
-   * Used where the relevant medium isn't a single known next hop but "whatever
-   * the network can reach us over" — most notably path-request / discovery
+   * Used where the relevant medium is not a single known next hop but "whatever
+   * the network can reach us over", most notably path-request and discovery
    * deadlines. Complements the next-hop-based {@link firstHopTimeout}.
    * @returns {number} seconds
    */
@@ -1734,7 +1734,7 @@ export class TransportCore extends EventTarget {
   }
 
   /**
-   * Marks the path to a destination responsive — a proof/link just succeeded.
+   * Marks the path to a destination responsive, because a proof or link just succeeded.
    * No-op if no route is known.
    * @param {Uint8Array} destinationHash
    * @returns {boolean}
@@ -1744,7 +1744,7 @@ export class TransportCore extends EventTarget {
   }
 
   /**
-   * Marks the path to a destination unresponsive — a proof/link timed out.
+   * Marks the path to a destination unresponsive, because a proof or link timed out.
    * Subsequent announce ingestion will try an alternative path via the
    * `pathIsUnresponsive` gate.
    * @param {Uint8Array} destinationHash
@@ -1773,7 +1773,7 @@ export class TransportCore extends EventTarget {
   }
 
   /**
-   * Forgets the path to a destination, e.g. on link teardown.
+   * Forgets the path to a destination, for example on link teardown.
    * @param {Uint8Array} destinationHash
    * @returns {boolean}
    */
@@ -1799,8 +1799,8 @@ export class TransportCore extends EventTarget {
    * announces by destination aspect. Only emits callbacks for announces
    * matching the given `app.aspect`.
    *
-   * @param {string} app - App name (e.g., "rfed")
-   * @param {string} aspect - Aspect string (e.g., "node")
+   * @param {string} app - App name (for example "rfed")
+   * @param {string} aspect - Aspect string (for example "node")
    * @param {Function} callback - Called with announce event detail
    * @returns {Function} Unsubscribe function
    *
@@ -1831,7 +1831,7 @@ export class TransportCore extends EventTarget {
   }
 
   /**
-   * Returns true when an inbound non-announce packet is a duplicate we've
+   * Returns true when an inbound non-announce packet is a duplicate we have
    * already seen (§Transport.packet_filter, two-set dedup ring). Bypasses contexts that legitimately recur or are dedup'd elsewhere
    * (KEEPALIVE, the RESOURCE / RESOURCE_REQ / RESOURCE_PRF / CACHE_REQUEST /
    * CHANNEL flows). A fresh hash is remembered, and the ring rotates (prev ←
@@ -1843,12 +1843,12 @@ export class TransportCore extends EventTarget {
   /**
    * One round of the maintenance sweep: releases **one** held announce per
    * interface (the interface itself enforces the release interval and
-   * quiet-frequency gate) and re-injects it into the normal inbound pipeline
-   * — the hop count increments again on re-entry, and a re-latched burst
+   * quiet-frequency gate) and re-injects it into the normal inbound pipeline.
+   * The hop count increments again on re-entry, and a re-latched burst
    * simply re-holds it. Also culls `path?`-request timestamps older than
    * {@link TransportCore.PATH_REQUEST_GATE_TIMEOUT_SECS}.
    *
-   * Exposed as a method so embedders and tests can drive it deterministically;
+   * Exposed as a method so embedders and tests can drive it deterministically.
    * {@link _ensureSweep} schedules it on a 5 s interval (the reference
    * implementations' interface-jobs cadence).
    * @private
@@ -1923,9 +1923,9 @@ export class TransportCore extends EventTarget {
 
   /**
    * Lazily starts the 5 s maintenance sweep ({@link _sweepTick}) while there
-   * is held-announce draining or path-request bookkeeping to do; the tick
+   * is held-announce draining or path-request bookkeeping to do, and the tick
    * stops the timer again once idle. The timer is detached (`unref`) where
-   * the platform supports it — the reference implementations run these jobs
+   * the platform supports it. The reference implementations run these jobs
    * as daemons that never keep the process alive on their own.
    * @private
    */
@@ -1944,12 +1944,12 @@ export class TransportCore extends EventTarget {
   }
 
   /**
-   * §Transport.packet_filter: drop a non-announce packet whose hash we've
+   * §Transport.packet_filter: drop a non-announce packet whose hash we have
    * already seen (two-set dedup ring, swapping current for previous once
    * {@link packetHashlist} exceeds {@link hashlistMaxsize}/2). Announces are
-   * exempt — their replay protection is the RoutingTable random_blob check —
+   * exempt, because their replay protection is the RoutingTable random_blob check,
    * as are contexts that legitimately recur or carry their own sequencing
-   * (resource / channel / keepalive flows).
+   * (resource, channel, and keepalive flows).
    *
    * @param {import("../core/packet.js").Packet} packet
    * @returns {Promise<boolean>}

@@ -6,28 +6,28 @@
  * WebRTC `RTCDataChannel`. Runs the two-stage connection lifecycle the work
  * document specifies:
  *
- *   1. **Discovery** — each peer owns a SINGLE destination named
+ *   1. **Discovery**: each peer owns a SINGLE destination named
  *      {@link DEFAULT_DESTINATION_NAME} (configurable) and announces with a
  *      one-byte capability flag as `app_data`. Peers hear each other through
  *      the standard transport `"announce"` event.
- *   2. **SDP exchange** — the initiator opens an encrypted Reticulum Link to
+ *   2. **SDP exchange**: the initiator opens an encrypted Reticulum Link to
  *      the responder and exchanges WebRTC SDP (offer/answer) as Reticulum
  *      {@link Resource}s, which transparently fragment the multi-KB SDP across
  *      the 500-byte MTU.
- *   3. **Transport upgrade** — once the `RTCDataChannel` opens it is wrapped in
- *      a {@link WebRTCInterface} and registered with the transport; the
+ *   3. **Transport upgrade**: once the `RTCDataChannel` opens it is wrapped in
+ *      a {@link WebRTCInterface} and registered with the transport, and the
  *      signaling Link is then torn down (it existed only to carry the SDP).
  *
  * **Dependency-injection-first.** The core package stays browser-safe and
  * WinterTC-pure: this module never imports a WebRTC runtime. The concrete
  * `RTCPeerConnection` factory is injected via
- * {@link WebRTCSignalingOptions.createPeerConnection}; when omitted it
+ * {@link WebRTCSignalingOptions.createPeerConnection}, and when omitted it
  * auto-detects the browser global. Node.js (which has no native WebRTC) gets
  * its `RTCPeerConnection` from the future WebRTC companion package and passes
- * it in — see work doc #19 update #3. This also makes the full negotiation
+ * it in, see work doc #19 update #3. This also makes the full negotiation
  * state machine mock-testable in Node with an injected fake.
  *
- * There is no Python reference for this transport; the wire format this module
+ * There is no Python reference for this transport. The wire format this module
  * implements is the canonical one and is documented in
  * `documents/WebRTC Transport.md` so other languages can interoperate.
  */
@@ -53,7 +53,7 @@ export const DEFAULT_DESTINATION_NAME = "rns.webrtc";
  * `app_data` capability flag byte (version 1 = non-trickle WebRTC peer). Sent
  * as a one-byte `Uint8Array` in the announce so peers can cheaply identify
  * WebRTC-capable destinations. Higher bits are reserved for future capability
- * signalling (e.g. trickle ICE).
+ * signaling (for example trickle ICE).
  */
 export const CAPABILITY_FLAG = 0x01;
 
@@ -69,7 +69,7 @@ export const SDP_TYPE_CANDIDATE = 0x03;
 
 /**
  * Cap on an inbound SDP Resource accepted over a signaling link (§10.4 bomb
- * defense). WebRTC SDP is a few KB; 64 KiB is generous and far below the
+ * defense). WebRTC SDP is a few KB, and 64 KiB is generous and far below the
  * default 32 MiB Resource cap.
  */
 export const MAX_SDP_SIZE = 64 * 1024;
@@ -80,7 +80,7 @@ export const CHANNEL_LABEL = "reticulum";
 /**
  * Waits for an `RTCPeerConnection` to finish ICE gathering (the non-trickle
  * first cut ships the full local description only once all candidates are in).
- * Resolves early if gathering is already complete; never rejects — a timeout
+ * Resolves early if gathering is already complete, and it never rejects. A timeout
  * resolves with whatever candidates have been gathered so far (the local
  * description is still usable, just less optimal).
  *
@@ -174,10 +174,10 @@ function waitForChannelOpen(channel, timeoutMs) {
  *   auto-detects the global `RTCPeerConnection` (browser). Throws on
  *   {@link WebRTCSignaling#connect} / link handling if no factory is available.
  * @property {RTCConfiguration} [rtcConfig] - Configuration passed to
- *   `createPeerConnection` (e.g. `{ iceServers: [...] }` for STUN/TURN).
+ *   `createPeerConnection` (for example `{ iceServers: [...] }` for STUN and TURN).
  * @property {Uint8Array} [extraAppData] - Additional capability bytes appended
  *   after the {@link CAPABILITY_FLAG} in the announce `app_data`. Reserved for
- *   application-level signalling; peers that don't understand them ignore them.
+ *   application-level signaling. Peers that do not understand them ignore them.
  * @property {boolean} [announceOnInit=true] - Whether {@link WebRTCSignaling#start}
  *   announces immediately. Set false to stay silent until
  *   {@link WebRTCSignaling#announce} is called explicitly.
@@ -528,17 +528,17 @@ export class WebRTCSignaling extends EventTarget {
 
   /**
    * Awaits a single SDP Resource of the expected type on the link. Registered
-   * before the matching SDP is sent so a loopback/same-tick responder can't
+   * before the matching SDP is sent so a loopback or same-tick responder cannot
    * drop its resource before the listener attaches.
    *
    * Returns the waiter split into its `promise` and a `cancel()` settle so a
    * caller whose send fails after arming (see {@link WebRTCSignaling#_connectOnce})
    * can settle the waiter instead of leaving its timeout to reject a promise
-   * nobody holds — an unhandled rejection that crashes the process.
+   * nobody holds, an unhandled rejection that crashes the process.
    * @param {import("../transport/link.js").Link} link
    * @param {number} expectedType
    * @returns {{ promise: Promise<string>, cancel: () => void }} `cancel()` is
-   *   idempotent; after it runs the promise resolves (never rejects) and the
+   *   idempotent, and after it runs the promise resolves (never rejects) and the
    *   timeout timer and resource listener are released.
    * @private
    */
@@ -630,8 +630,8 @@ export class WebRTCSignaling extends EventTarget {
 
   /**
    * Filters transport announce events to our destination name and dispatches a
-   * `"peer"` event for each fresh WebRTC-capable peer. Does not auto-connect —
-   * the application decides whether to call {@link connect} for a given peer.
+   * `"peer"` event for each fresh WebRTC-capable peer. Does not auto-connect.
+   * The application decides whether to call {@link connect} for a given peer.
    * @param {CustomEvent} event
    * @private
    */
@@ -787,7 +787,7 @@ export class WebRTCSignaling extends EventTarget {
  * Dispatched for each WebRTC-capable peer announce heard on the network
  * (filtered to {@link WebRTCSignalingOptions.destinationName}). The
  * application decides whether to call {@link WebRTCSignaling#connect} for the
- * peer — there is no auto-connect.
+ * peer. There is no auto-connect.
  *
  * @event WebRTCSignaling#peer
  * @type {CustomEvent}

@@ -52,7 +52,7 @@ export function bytesEqual(a, b) {
 
 /**
  * Concatenates a variable number of Uint8Array (or array-like byte sources)
- * into a single new Uint8Array. Accepts Uint8Array values directly; anything
+ * into a single new Uint8Array. It accepts Uint8Array values directly, and anything
  * else is coerced via `new Uint8Array(source)`.
  *
  * @param {...Uint8Array | ArrayLike<number>} arrays
@@ -181,8 +181,8 @@ export function bytesToBase64Url(bytes) {
 }
 
 /**
- * Decodes a URL-safe (or standard) base64 string, tolerating missing padding —
- * the inverse of {@link bytesToBase64Url}.
+ * Decodes a URL-safe (or standard) base64 string, tolerating missing padding.
+ * It is the inverse of {@link bytesToBase64Url}.
  *
  * @param {string} str
  * @returns {Uint8Array}

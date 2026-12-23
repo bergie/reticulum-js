@@ -1,7 +1,7 @@
 /**
  * @file auto_peer.js
  * @description Per-peer data interface spawned by {@link AutoInterface} for each
- *   discovered peer — the JS counterpart of the Python reference's
+ *   discovered peer, the JS counterpart of the Python reference's
  *   AutoInterfacePeer.
  *
  * One RNS packet per UDP datagram, **no KISS/HDLC framing** (unlike the
@@ -9,7 +9,7 @@
  * objects directly against the parent's per-interface data socket, bypassing
  * `framer.js` entirely. Outbound packets written to its `writable` are
  * serialized and sent to the peer's (scoped) link-local address on the data
- * port; inbound datagrams routed from the parent's data socket are
+ * port. Inbound datagrams routed from the parent's data socket are
  * deserialized, de-duplicated against the parent's shared deque, and dispatched
  * as `"packet"` events.
  */
@@ -22,7 +22,7 @@ import { LogLevel, log } from "@reticulum/core/src/utils/log.js";
  * The AutoInterface hardware MTU (Python `AutoInterface.HW_MTU`): the largest
  * datagram the link-layer can carry in one piece. AutoInterface declares
  * `FIXED_MTU = True` in the Python reference, so this value is always exposed
- * for link MTU discovery — links egressing through an AutoInterface peer
+ * for link MTU discovery, so links egressing through an AutoInterface peer
  * propose 1196 bytes instead of the protocol MTU (500).
  * @type {number}
  */
@@ -31,7 +31,7 @@ export const AUTO_INTERFACE_HW_MTU = 1196;
 /**
  * @typedef {Object} AutoInterfacePeerOptions
  * @property {import("./auto.js").AutoInterface} parent - The owning
- *   AutoInterface; owns the shared data sockets and the dedup deque.
+ *   AutoInterface, which owns the shared data sockets and the dedup deque.
  * @property {string} address - The peer's descope'd (no `%scope`) link-local
  *   address. Used both as the peer identity and (re-scoped) as the send
  *   destination.
@@ -117,7 +117,7 @@ export class AutoInterfacePeer extends Interface {
 
   /**
    * Sets up the inbound/outbound streams and marks the peer online. There is no
-   * socket to dial here — the parent's data socket drives inbound, and outbound
+   * socket to dial here. The parent's data socket drives inbound, and outbound
    * rides the parent's data socket too.
    * @returns {Promise<void>}
    */
@@ -165,7 +165,7 @@ export class AutoInterfacePeer extends Interface {
    *
    * Matching the Python reference's peer inbound handling, the raw bytes are
    * hashed for dedup (`SHA-256`) and deserialized
-   * directly — no KISS unframing.
+   * directly, with no KISS unframing.
    * @param {Uint8Array} data
    * @returns {Promise<void>}
    */
@@ -198,7 +198,7 @@ export class AutoInterfacePeer extends Interface {
 
   /**
    * Serializes an outbound packet and sends it to the peer over the parent's
-   * data socket for this interface. No KISS framing — one raw RNS packet per
+   * data socket for this interface. No KISS framing: one raw RNS packet per
    * datagram, matching the Python reference's peer outbound handling.
    * @param {Packet} packet
    * @returns {Promise<void>}
@@ -214,7 +214,7 @@ export class AutoInterfacePeer extends Interface {
 
   /**
    * Reads packets from the inbound stream and dispatches them as `"packet"`
-   * events. Ends with `"closed"` when the stream closes (i.e. on disconnect).
+   * events. Ends with `"closed"` when the stream closes (that is, on disconnect).
    * @returns {Promise<void>}
    * @private
    */

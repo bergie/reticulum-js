@@ -5,13 +5,13 @@
  * The browser-side counterpart to the Node.js serial backend. Subclasses the
  * transport-agnostic {@link RNodeInterface} and supplies the byte transport via
  * the Web Serial API (`navigator.serial`), whose `SerialPort` already exposes
- * native Web Streams — so unlike the Node backend there is no termios/stty to
+ * native Web Streams, so unlike the Node backend there is no termios or stty layer to
  * manage and no manual polling: Web Serial opens the port raw at the chosen
  * baud rate, and `port.readable`/`port.writable` are the streams the base class
  * wants directly.
  *
  * Browser-only. Importing the module in Node is safe (no API access happens at
- * module load); the API is touched only in {@link RNodeWebSerialInterface#_openTransport}.
+ * module load). The API is touched only in {@link RNodeWebSerialInterface#_openTransport}.
  */
 
 /* @ts-self-types="../../types/src/interfaces/rnode-webserial.d.ts" */
@@ -36,7 +36,7 @@ import { RNodeInterface } from "./rnode.js";
  * Pass an already-obtained `SerialPort` via `options.serialPort` (the
  * recommended pattern, since `navigator.serial.requestPort()` must be called
  * from a user gesture such as a click). If omitted, `_openTransport()` will call
- * `requestPort()` itself — which only works inside a user-gesture call stack.
+ * `requestPort()` itself, which only works inside a user-gesture call stack.
  * @extends RNodeInterface
  */
 export class RNodeWebSerialInterface extends RNodeInterface {

@@ -7,7 +7,7 @@
  * Boots a `Reticulum` instance with a mesh interface, loads (or creates) the
  * node identity, and runs one or both roles sharing that instance + identity:
  *
- *   - **rfed node** (default on; `--no-rfed` disables): hydrates the three rfed
+ *   - **rfed node** (the default, with `--no-rfed` to disable): hydrates the three rfed
  *     stores from disk and runs an {@link RFedNode} (RFed standard, version 3)
  *     with periodic maintenance and persistence. Node peer sync (RFed §9) and
  *     the transition support (§11) are not wired here yet.
@@ -24,7 +24,7 @@
  *   --rfed-dir <path>          store directory (rfed + LXMF). Default ./rfed-data
  *   --rns-dir <path>           Reticulum storage dir (identity/paths). Default ./reticulum
  *   --name <name>              rfed.link announce display name (§10). Default "rfed"
- *   --stamp-cost <bits>        the default tier's cost of a post (§10; 0 = no stamp
+ *   --stamp-cost <bits>        the default tier's cost of a post (§10, where 0 asks no stamp
  *                              until the operator sets one). Default 0
  *   --stamp-flex <bits>        downward cost tolerance (§10). Default 3
  *   --interface <shared|auto|tcp>   mesh interface. Default "shared"

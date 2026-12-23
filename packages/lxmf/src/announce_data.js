@@ -31,8 +31,8 @@ import { PN_META_NAME, SF_COMPRESSION } from "./constants.js";
  *
  * @param {string} displayName - Human-readable node name.
  * @param {number|null} [stampCost=null] - Active stamp cost (upstream emits
- *   `nil` unless `1 ≤ N ≤ 254`); `null` signals stamping is disabled.
- * @param {number[]} [supportedFunctions] - Capability flags; defaults to
+ *   `nil` unless `1 ≤ N ≤ 254`), while `null` signals stamping is disabled.
+ * @param {number[]} [supportedFunctions] - Capability flags, which default to
  *   `[SF_COMPRESSION]`.
  * @returns {Uint8Array}
  */
@@ -102,7 +102,7 @@ export function parseAnnounceAppData(appData) {
 }
 
 /**
- * Normalises a decoded msgpack value into an {@link AnnounceAppData}.
+ * Normalizes a decoded msgpack value into an {@link AnnounceAppData}.
  *
  * @param {unknown} decoded
  * @returns {AnnounceAppData|null}

@@ -33,7 +33,7 @@ export const AF_INET = "IPv4";
  * matching the shape of the Python reference's `netinfo.interfaces()`.
  *
  * The order is whatever `os.networkInterfaces()` yields (insertion order of the
- * host's interface table); callers that need determinism for tests should pin a
+ * host's interface table), so callers that need determinism for tests must pin a
  * specific interface via the `devices` option.
  * @returns {string[]}
  */
@@ -178,11 +178,11 @@ export function getBroadcastForInterface(ifname) {
  * Best-effort numeric interface index for `ifname`, mirroring the Python
  * reference's name-to-index lookup.
  *
- * Node does not expose `if_nametoindex` directly; the IPv6 `scopeid` that Node
+ * Node does not expose `if_nametoindex` directly. The IPv6 `scopeid` that Node
  * reports for a link-local address is, however, the same kernel interface index
  * on every platform we target, so we return that. The {@link AutoInterface}
  * itself binds and joins multicast by **scoped address** (`fe80::1%lo0`) rather
- * than by numeric index, so this is provided for parity and future use (e.g.
+ * than by numeric index, so this is provided for parity and future use (for example
  * the link-local rebind job) rather than required for discovery.
  *
  * Returns `undefined` when the interface has no IPv6 link-local address.

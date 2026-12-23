@@ -8,8 +8,8 @@
  *   container format used for client submits).
  *
  *   Peer state (handled/unhandled message sets) lives on the shared
- *   {@link MessageStore}; this class only owns the sync state machine and the
- *   per-peer peering key + statistics. There is no background worker thread —
+ *   {@link MessageStore}, and this class only owns the sync state machine and the
+ *   per-peer peering key and statistics. There is no background worker thread.
  *   {@link LXMRouter.syncPeers} drives `sync()` explicitly.
  */
 
@@ -98,15 +98,15 @@ export class LXMPeer {
      */
     this.nextSyncAttempt = 0;
     /**
-     * Current cumulative backoff (seconds) — grows per attempt, reset when
+     * Current cumulative backoff (seconds), grows per attempt, and is reset when
      * the link becomes ready (Python `LXMPeer.sync_backoff`).
      */
     this.syncBackoff = 0;
     /**
      * Upper bound (ms) for waiting on the outbound message transfer. The JS
-     * Resource has no sender-side watchdog, so a stalled receiver — a link
+     * Resource has no sender-side watchdog, so a stalled receiver (a link
      * kept ACTIVE by keepalive pings while its application never pulls the
-     * parts — would otherwise hold this sync's container buffers and the
+     * parts) would otherwise hold this sync's container buffers and the
      * link forever. Override for tests.
      * @type {number}
      */
@@ -415,7 +415,7 @@ export class LXMPeer {
    * Interprets an `/offer` response (`LXMPeer.offer_response`):
    *   - `false` → peer has everything offered (mark all handled, want nothing).
    *   - `true`  → peer wants everything offered.
-   *   - `[ids]` → peer wants that subset; ids absent from the response are
+   *   - `[ids]`: the peer wants that subset, and ids absent from the response are
    *     marked handled (the peer already received them elsewhere).
    *   - error code / other → want nothing.
    *

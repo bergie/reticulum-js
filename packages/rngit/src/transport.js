@@ -4,7 +4,7 @@
  * smart-HTTP protocol onto rngit requests.
  *
  * isomorphic-git drives every remote operation through a single extension
- * point — the `http` plugin — speaking the git smart protocol (v1) over it.
+ * point (the `http` plugin), speaking the git smart protocol (v1) over it.
  * This module implements that interface by translating the two smart-HTTP
  * endpoints onto rngit requests:
  *
@@ -13,12 +13,12 @@
  * | `GET  /info/refs?service=git-upload-pack`   | `/git/list`             |
  * | `POST /git-upload-pack`               | `/git/fetch` (bundle → pack)   |
  * | `GET  /info/refs?service=git-receive-pack`  | `/git/list` (for push)  |
- * | `POST /git-receive-pack`              | `/git/push` (phase 2 — not yet)|
+ * | `POST /git-receive-pack`              | `/git/push` (phase 2, not yet)|
  *
  * Because isomorphic-git negotiates capabilities from the *advertised* set,
  * the synthesized ref advertisement stays deliberately minimal: `side-band-64k`
  * (pack data is muxed in band 1), `ofs-delta`, `symref=HEAD:…` and an agent
- * string. No `multi_ack` variants — the fetch is a single `want`/`have` round
+ * string. No `multi_ack` variants. The fetch is a single `want` and `have` round
  * terminated by `done`, answered with `NAK` plus the bundle's packfile, with
  * `have` lines forwarded to the node so bundles stay thin.
  */
@@ -59,11 +59,11 @@ export class UnsupportedFeatureError extends Error {
  * isomorphic-git's `onProgress` events (`{ phase, loaded, total }`).
  *
  * Only the `direction` given (the one that actually moves bulk bytes in the
- * operation — downloads for fetch, uploads for push) is reported; the
- * opposite direction (e.g. a have-list request upload during fetch) is
+ * operation (downloads for fetch, uploads for push) is reported. The
+ * opposite direction (for example a have-list request upload during fetch) is
  * dropped so user-facing progress stays monotonic.
  *
- * Split resources report per-segment positions; since segments transfer
+ * Split resources report per-segment positions. Since segments transfer
  * strictly one at a time, the forwarder accumulates completed segments and
  * estimates the remaining ones as full MAX_EFFICIENT_SIZE segments. The
  * estimate converges to the exact size while the last segment transfers.
@@ -73,7 +73,7 @@ export class UnsupportedFeatureError extends Error {
  *
  * @param {((event: any) => void) | undefined} userOnProgress - The
  *   isomorphic-git onProgress callback from the http plugin request.
- * @param {string} phase - Progress phase label (e.g. "Receiving objects").
+ * @param {string} phase - Progress phase label (for example "Receiving objects").
  * @param {"request"|"response"} direction - Which transfer direction to
  *   report.
  * @returns {((info: any) => void) | undefined}
@@ -275,7 +275,7 @@ export function parseReceivePackRequest(body) {
  * Synthesizes a `report-status` response for a receive-pack request.
  *
  * When the client negotiated `side-band-64k`, the status lines ride
- * band 1 — clients demux the report from the packfile channel.
+ * band 1. Clients demux the report from the packfile channel.
  *
  * @param {{ ref: string, ok: boolean, error?: string }[]} reports
  * @param {object} [options]
@@ -285,8 +285,8 @@ export function parseReceivePackRequest(body) {
 export function buildReportStatusResponse(reports, options = {}) {
   /**
    * Frames one report line. Without side-band the report is a plain
-   * pkt-line stream; with side-band, band 1 carries that same pkt-line
-   * stream as chunks — the client demuxes band 1 and re-parses the
+   * pkt-line stream. With side-band, band 1 carries that same pkt-line
+   * stream as chunks. The client demuxes band 1 and re-parses the
    * pkt-lines from it.
    * @param {string} line
    */
@@ -378,11 +378,11 @@ export function buildUploadPackResponse(pack) {
  *
  * @param {import("./client.js").RngitClient} client - Connected (or
  *   lazily-connecting) rngit client. One client can serve several
- *   transports; the transport performs `/git/list` on the first `info/refs`
+ *   transports, and the transport performs `/git/list` on the first `info/refs`
  *   discovery and caches the result per operation.
  * @param {object} [options]
  * @param {any} [options.fs] - isomorphic-git filesystem client for the local
- *   repository; needed to resolve thin-bundle delta bases from the local
+ *   repository, and it is needed to resolve thin-bundle delta bases from the local
  *   object store before the packfile is handed to isomorphic-git.
  * @param {string} [options.gitdir] - Local git directory.
  * @param {boolean} [options.force=false] - Allow non-fast-forward ref
@@ -406,7 +406,7 @@ export function createRngitTransport(client, options = {}) {
 
   /**
    * Maps wanted SHAs back to ref names using the cached listing. A SHA may
-   * be advertised by several refs; refs/heads/* are preferred so bundle
+   * be advertised by several refs, and refs/heads/* are preferred so bundle
    * headers match the shape the reference client sends.
    *
    * @param {string[]} wants

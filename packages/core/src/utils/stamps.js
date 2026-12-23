@@ -9,15 +9,15 @@
  *   the cost of spam and abuse. Unlike the LXMF stamps in
  *   {@link module:utils/stamper.js}, RNS stamps use:
  *
- *   - **Fractional costs** — a cost is a float quantized to 8.8 fixed point
- *     (e.g. `23.5` for destination announces, `15.8` for path requests,
+ *   - **Fractional costs**: a cost is a float quantized to 8.8 fixed point
+ *     (for example `23.5` for destination announces, `15.8` for path requests,
  *     `12.5` for link requests). Targets are built from a 256-entry mantissa
  *     table ({@link TAB}), never recomputed.
- *   - **No workblock expansion** — the proof hashes the identifying material
+ *   - **No workblock expansion**: the proof hashes the identifying material
  *     directly (`SHA256(material ‖ stamp)`), so there is no memory-hard
  *     workblock to build.
  *   - **14-byte detached stamps** for announces and path requests, and
- *     **stamped keys** for identities and link requests — the X25519 public
+ *     **stamped keys** for identities and link requests: the X25519 public
  *     key itself is the stamp, mined so `SHA256(material ‖ public_key)`
  *     meets the target. This carries zero extra wire bytes.
  *
@@ -79,14 +79,14 @@ export {
 /**
  * Detached-stamp length in bytes (`Identity.STAMPLENGTH` in the Python
  * reference). Used by destination announce stamps and path request stamps.
- * Note: LXMF message stamps are 32 bytes — do not confuse the two.
+ * Note: LXMF message stamps are 32 bytes, so do not confuse the two.
  * @type {number}
  */
 export const STAMP_LENGTH = 14;
 
 /**
  * Marker byte that opens a stamped extension payload (`0xC1`,
- * `Identity.EXTPAYLOADMARKER` — "never used at msgpack object boundaries",
+ * `Identity.EXTPAYLOADMARKER`, "never used at msgpack object boundaries",
  * which makes the marker unambiguous against legitimate app_data).
  * @type {number}
  */
@@ -132,7 +132,7 @@ export const DEFAULT_DESTINATION_VALUE = 25.0;
 export const DEFAULT_PR_COST = 15.8;
 
 /**
- * Stamped path request extension header length in bytes (marker + flags;
+ * Stamped path request extension header length in bytes (marker and flags,
  * Python `Transport.PR_EXT_HEADERLENGTH`).
  * @type {number}
  */
@@ -146,7 +146,7 @@ export const PR_EXT_HEADER_LENGTH = 2;
 export const DEFAULT_PR_VALUE = 15.8;
 
 /**
- * Default required link request stamp cost (`Transport.LR_COST`) — the cost
+ * Default required link request stamp cost (`Transport.LR_COST`), the cost
  * assumed for link requests to a destination that has not announced one.
  * @type {number}
  */
@@ -210,9 +210,9 @@ function bisectRight(x) {
  * partway between two powers of two earns fractional credit.
  *
  * @param {Uint8Array} workblock - The stamp's identifying material (for RNS
- *   stamps this is the material itself — no expansion rounds).
+ *   stamps this is the material itself, with no expansion rounds).
  * @param {Uint8Array} stamp - The stamp bytes (or a stamped public key).
- * @returns {Promise<number>} The achieved value as a float (e.g. `23.5`).
+ * @returns {Promise<number>} The achieved value as a float (for example `23.5`).
  */
 export async function stampValue(workblock, stamp) {
   const product = await fullHash(concat(workblock, stamp));
@@ -256,13 +256,13 @@ export async function stampValid(stamp, targetCost, workblock) {
  *   `size=Identity.STAMPLENGTH` explicitly for destination and path request
  *   stamps). Interface discovery stamps are 32 bytes (`STAMP_SIZE`), the
  *   Python `generate_stamp` default, and pass `size` explicitly.
- * @property {AbortSignal} [signal] - Cancels generation; the call resolves
+ * @property {AbortSignal} [signal] - Cancels generation, and the call resolves
  *   to `null` once the signal is aborted.
  */
 
 /**
  * Searches for a detached stamp meeting the requested fractional cost,
- * mirroring `generate_stamp` (single-core simple mode; parallelism and
+ * mirroring `generate_stamp` (single-core simple mode, while parallelism and
  * cancellation semantics are provided by the installed engine and the
  * caller-supplied signal).
  *
@@ -274,12 +274,12 @@ export async function stampValid(stamp, targetCost, workblock) {
  * stamped-key flows ({@link generateStampedKey}).
  *
  * The proof hashes `workblock ‖ stamp` where the workblock is the stamp's
- * identifying material (expandRounds = 0) — see the module docs.
+ * identifying material (expandRounds = 0). See the module docs.
  *
- * @param {Uint8Array} material - The stamp's identifying material (e.g.
+ * @param {Uint8Array} material - The stamp's identifying material (for example
  *   `dest_hash ‖ public_key ‖ name_hash` for announces,
  *   `dest_hash ‖ tag` for path requests).
- * @param {number} stampCost - Required fractional cost (e.g. `15.8`).
+ * @param {number} stampCost - Required fractional cost (for example `15.8`).
  * @param {GenerateOptions} [options]
  * @returns {Promise<[Uint8Array, number]|null>} `[stamp, value]`, or `null`
  *   when generation was aborted via the signal.
@@ -303,7 +303,7 @@ export async function generateStamp(material, stampCost, options = {}) {
 
 /**
  * Generates a new, internally stamped X25519 keypair whose public key
- * *is* the stamp — mirroring `generate_stamped_key`. The proof hashes
+ * *is* the stamp, mirroring `generate_stamped_key`. The proof hashes
  * `material ‖ public_key`, so anyone holding the public key (and the
  * domain material) can verify the work without any detached stamp.
  *

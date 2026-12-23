@@ -11,12 +11,12 @@
  *   - `openDuplex(channel, rxId, txId)`  ≈ `Buffer.create_bidirectional_buffer`
  *
  * Frames are `StreamDataMessage` (MSGTYPE 0xff00), multiplexed by `stream_id`.
- * Backpressure on the writable side follows the channel's send window; the
+ * Backpressure on the writable side follows the channel's send window. The
  * readable side is a push source (each frame enqueues one chunk) whose flow
  * control is the channel window underneath.
  *
  * Compression mirrors the resource layer: a bz2 module injected on the link
- * (`link.bz2`) is reused here — pass `options.bz2` to override per stream.
+ * (`link.bz2`) is reused here, so pass `options.bz2` to override per stream.
  */
 
 import { LogLevel, log } from "../utils/log.js";
@@ -168,8 +168,8 @@ class ChannelStreamReader {
 
 /**
  * Backs a `WritableStream`: chunks writes into `StreamDataMessage`-sized frames
- * (optionally bz2-compressed) and honors the channel send window. Internal;
- * use {@link openWritable}.
+ * (optionally bz2-compressed) and honors the channel send window. Internal,
+ * so use {@link openWritable}.
  */
 class ChannelStreamWriter {
   /**

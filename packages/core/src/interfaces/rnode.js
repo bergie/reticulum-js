@@ -5,10 +5,11 @@
  * An RNode is a LoRa radio (typically over serial/USB/Bluetooth) that speaks
  * the **KISS** framing protocol to delineate packets and to carry radio
  * configuration/status commands. This module implements the entirety of that
- * KISS/RNode protocol — the read-loop state machine, the detect → configure →
- * validate handshake, flow control, and the radio-stats parsers — without any
+ * KISS and RNode protocol: the read-loop state machine, the detect,
+ * configure, and validate handshake, flow control, and the radio-stats parsers,
+ * without any
  * I/O of its own. It is browser-safe: a concrete backend (Node.js serial,
- * Web Serial, Web Bluetooth, …) subclasses it and supplies a raw byte stream
+ * Web Serial, Web Bluetooth, and more) subclasses it and supplies a raw byte stream
  * via the {@link RNodeInterface#_openTransport} hook. The command set,
  * handshake, and flow-control behavior follow the RNode firmware KISS
  * protocol. See work doc #6.
@@ -103,7 +104,7 @@ const FB_SIZE_BYTES = 512;
 
 /**
  * Display snapshot size in bytes, as returned by CMD_DISP_READ (1024). This is
- * the device's own screen contents — distinct from the 512-byte framebuffer
+ * the device's own screen contents, distinct from the 512-byte framebuffer
  * (CMD_FB_READ) the host writes via `displayImage`.
  */
 const DISPLAY_READ_SIZE = 1024;
@@ -114,7 +115,7 @@ const DISPLAY_READ_INTERVAL = 1.0;
 
 /**
  * The full KISS command byte table, exported for backends, tests, and tooling
- * (e.g. a future `rnodeconf`-equivalent).
+ * (for example a future `rnodeconf`-equivalent).
  */
 export const KISS = Object.freeze({
   FEND,
@@ -209,41 +210,41 @@ export const KISS = Object.freeze({
  *   RNode {@link RNodeInterface#getStats} snapshot. Extends the base traffic
  *   counters with the LoRa radio telemetry the firmware reports over KISS.
  *   `airtimeShort`/`airtimeLong` are the share of time the radio itself has
- *   been transmitting (percent); `channelLoadShort`/`channelLoadLong` are the
+ *   been transmitting (percent). `channelLoadShort` and `channelLoadLong` are the
  *   share of time the channel was occupied by anyone (percent). `rssi` is the
- *   last received packet's RSSI; `currentRssi` is the live carrier-sense
+ *   last received packet's RSSI, and `currentRssi` is the live carrier-sense
  *   reading.
  */
 
 /**
  * @typedef {Object} RNodeBaseOptions
- * @property {number} frequency - Centre frequency in Hz.
+ * @property {number} frequency - Center frequency in Hz.
  * @property {number} bandwidth - LoRa bandwidth in Hz.
  * @property {number} txPower - TX power in dBm.
- * @property {number} spreadingFactor - LoRa spreading factor 5–12.
- * @property {number} codingRate - LoRa coding rate 5–8.
+ * @property {number} spreadingFactor - LoRa spreading factor 5 to 12.
+ * @property {number} codingRate - LoRa coding rate 5 to 8.
  * @property {boolean} [flowControl] - Gate outbound packets on the radio's
  *   CMD_READY signal (one in flight at a time). Defaults to `false`.
  * @property {number} [airtimeLimitShort] - Optional short-term airtime limit,
- *   0–100 percent.
+ *   0 to 100 percent.
  * @property {number} [airtimeLimitLong] - Optional long-term airtime limit,
- *   0–100 percent.
+ *   0 to 100 percent.
  * @property {number} [idInterval] - Optional ID beacon interval in seconds.
  *   When set together with `idCallsign`, the interface transmits the callsign
  *   as a raw KISS data frame that often after its first outbound packet, then
  *   again `idInterval` seconds after each subsequent first transmission in a
  *   quiet window.
  * @property {string | Uint8Array | number[]} [idCallsign] - Optional ID
- *   callsign to beacon. Strings are UTF-8 encoded; max 32 encoded bytes.
+ *   callsign to beacon. Strings are UTF-8 encoded, with a max of 32 encoded bytes.
  * @property {number} [ifacSize] - Optional IFAC size in bytes. Defaults to 0.
  * @property {string} [networkName] - Shared IFAC network name
- *   (`ifac_netname`); both endpoints must match.
- * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`);
- *   both endpoints must match.
+ *   (`ifac_netname`), and both endpoints must match.
+ * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`),
+ *   and both endpoints must match.
  * @property {string} [name] - Human-readable interface name.
  * @property {number} [detectTimeout] - Seconds to wait for the detect
- *   handshake. Defaults to 15 — a warm device answers within milliseconds,
- *   but ESP32-S3 boards (e.g. Heltec LoRa32 v3) can take 10+ seconds to boot
+ *   handshake. Defaults to 15. A warm device answers within milliseconds,
+ *   but ESP32-S3 boards (for example Heltec LoRa32 v3) can take 10+ seconds to boot
  *   after the host opens the serial port (the open pulse resets them).
  * @property {number} [validateTimeout] - Seconds to wait for the post-config
  *   radio-state echo. Defaults to 2.
@@ -278,8 +279,8 @@ export const KISS = Object.freeze({
 export class RNodeInterface extends Interface {
   /**
    * Returns the JSON Schema for the **radio** options common to every RNode
-   * backend (frequency, bandwidth, …). Backend subclasses spread this in and
-   * add their transport-specific options (e.g. the serial `port`).
+   * backend (frequency, bandwidth, and more). Backend subclasses spread this in and
+   * add their transport-specific options (for example the serial `port`).
    * @returns {Record<string, any>} A JSON Schema object.
    */
   static getConfigurationSchema() {
@@ -423,7 +424,7 @@ export class RNodeInterface extends Interface {
    * Creates an RNode interface.
    *
    * Validates the radio configuration (throwing on invalid values) but
-   * performs **no** I/O — call
+   * performs **no** I/O. Call
    * {@link RNodeInterface#connect} to open the transport and bring the radio
    * up. Subclasses must implement {@link RNodeInterface#_openTransport}.
    * @param {RNodeBaseOptions} options
@@ -657,8 +658,8 @@ export class RNodeInterface extends Interface {
   }
 
   /**
-   * The outbound Packet stream. Transport acquires a writer in `addInterface`;
-   * each written packet is KISS-framed as a data frame and sent once the radio
+   * The outbound Packet stream. Transport acquires a writer in `addInterface`,
+   * and each written packet is KISS-framed as a data frame and sent once the radio
    * is online and ready (see {@link RNodeInterface#send}).
    * @returns {WritableStream<import("../core/packet.js").Packet> | null}
    */
@@ -681,9 +682,9 @@ export class RNodeInterface extends Interface {
 
   /**
    * Opens the raw byte transport to the RNode and returns the inbound readable,
-   * outbound writer, and closer. The base class is transport-agnostic; a
-   * backend subclass (Node.js serial, Web Serial, Web Bluetooth, …) must
-   * override this. It may be `async` (e.g. Web Serial `port.open()`).
+   * outbound writer, and closer. The base class is transport-agnostic, and a
+   * backend subclass (Node.js serial, Web Serial, Web Bluetooth, and more) must
+   * override this. It may be `async` (for example Web Serial `port.open()`).
    * @returns {RNodeTransport | Promise<RNodeTransport>}
    * @protected
    */
@@ -704,7 +705,7 @@ export class RNodeInterface extends Interface {
    *
    * On a first-attempt failure with auto-reconnect enabled, the promise rejects
    * (so the caller knows) but the reconnect loop keeps retrying in the
-   * background — matching the Python reference, which keeps retrying after the
+   * background, matching the Python reference, which keeps retrying after the
    * first failure.
    * @returns {Promise<void>}
    */
@@ -1071,7 +1072,7 @@ export class RNodeInterface extends Interface {
   /**
    * Requests the current 512-byte framebuffer contents and resolves once the
    * device has echoed them back (or after `timeoutMs`). The image is also kept
-   * on {@link RNodeInterface#rFrameBuffer}; the measured round-trip latency is
+   * on {@link RNodeInterface#rFrameBuffer}, and the measured round-trip latency is
    * on {@link RNodeInterface#rFrameBufferLatency}.
    * @param {number} [timeoutMs=2000]
    * @returns {Promise<Uint8Array | null>} The framebuffer, or null on timeout
@@ -1093,7 +1094,7 @@ export class RNodeInterface extends Interface {
   /**
    * Requests the current 1024-byte on-device display snapshot and resolves once
    * the device echoes it back (or after `timeoutMs`). The image is kept on
-   * {@link RNodeInterface#rDisp}; the round-trip latency is on
+   * {@link RNodeInterface#rDisp}, and the round-trip latency is on
    * {@link RNodeInterface#rDispLatency}. This is
    * distinct from {@link RNodeInterface#readFramebuffer} (the host-writable
    * 512-byte framebuffer). No-op on headless devices.
@@ -1115,7 +1116,7 @@ export class RNodeInterface extends Interface {
    * {@link RNodeInterface#rDisp} every `intervalSeconds`. No-op on headless
    * devices. Call
    * {@link RNodeInterface#stopDisplayUpdates} to stop.
-   * @param {number} [intervalSeconds] - Poll interval in seconds; defaults to
+   * @param {number} [intervalSeconds] - Poll interval in seconds, and it defaults to
    *   {@link RNodeInterface.DISPLAY_READ_INTERVAL} (1.0).
    */
   startDisplayUpdates(intervalSeconds = RNodeInterface.DISPLAY_READ_INTERVAL) {
@@ -1137,7 +1138,7 @@ export class RNodeInterface extends Interface {
   }
 
   /**
-   * True once a display-capable device (ESP32/NRF52) has been detected; until
+   * True once a display-capable device (ESP32/NRF52) has been detected. Until
    * then framebuffer methods are no-ops. Logs a warning on each ignored call.
    * @param {string} caller
    * @returns {boolean}
@@ -1157,7 +1158,7 @@ export class RNodeInterface extends Interface {
 
   /**
    * Validates that the firmware meets the minimum required version. Throws if
-   * it does not (the Python reference panics here; we surface a config error
+   * it does not (the Python reference panics here, while we surface a config error
    * instead).
    * @private
    */
@@ -1269,9 +1270,9 @@ export class RNodeInterface extends Interface {
   // -----------------------------------------------------------------------
 
   /**
-   * Sends a packet, honouring flow control. If the radio is online and ready
+   * Sends a packet, honoring flow control. If the radio is online and ready
    * the packet is transmitted immediately (and, with flow control, the next one
-   * is gated on CMD_READY); otherwise it is queued for later. Sending a packet
+   * is gated on CMD_READY), and otherwise it is queued for later. Sending a packet
    * also arms the ID
    * beacon timer (see {@link RNodeInterface#_armIdBeacon}).
    * @param {import("../core/packet.js").Packet} packet
@@ -1306,7 +1307,7 @@ export class RNodeInterface extends Interface {
 
   /**
    * Updates the ID-beacon timestamp around a transmission: an ordinary packet
-   * arms the beacon on its first transmission; the beacon itself clears the
+   * arms the beacon on its first transmission, and the beacon itself clears the
    * timestamp (so it re-arms only on the next ordinary packet).
    * @param {boolean} isBeacon
    * @private
@@ -1343,7 +1344,7 @@ export class RNodeInterface extends Interface {
 
   /**
    * Transmits the configured id-callsign beacon as a raw KISS data frame,
-   * honouring flow control exactly like an ordinary packet. No-op unless
+   * honoring flow control exactly like an ordinary packet. No-op unless
    * `idCallsign` is set.
    * @private
    */
@@ -1408,7 +1409,7 @@ export class RNodeInterface extends Interface {
   /**
    * Builds and writes a single KISS command frame: `FEND | command | payload | FEND`.
    * The payload is KISS-escaped only when `escape` is set (frequency/bandwidth/
-   * airtime-lock payloads carry bytes that may collide with FEND/FESC; the
+   * airtime-lock payloads carry bytes that may collide with FEND/FESC, while the
    * single-byte commands and detect/leave do not).
    * @param {number} command
    * @param {number[]} payload
@@ -1513,7 +1514,7 @@ export class RNodeInterface extends Interface {
    * other command. Handles KISS escaping, the HW_MTU guard, and per-command
    * payload lengths.
    *
-   * Throws on `CMD_ERROR` `ERROR_INITRADIO`/`ERROR_TXFAILED` — the caller's
+   * Throws on `CMD_ERROR` `ERROR_INITRADIO` or `ERROR_TXFAILED`. The caller's
    * read loop turns that into a connection loss.
    * @param {Uint8Array} chunk
    * @private
@@ -1813,8 +1814,8 @@ export class RNodeInterface extends Interface {
   }
 
   /**
-   * Handles a CMD_ERROR byte. INITRADIO/TXFAILED abort the read loop;
-   * MEMORY_LOW/MODEM_TIMEOUT are recorded.
+   * Handles a CMD_ERROR byte. INITRADIO and TXFAILED abort the read loop,
+   * and MEMORY_LOW and MODEM_TIMEOUT are recorded.
    * @param {number} byte
    * @private
    */
@@ -1880,7 +1881,7 @@ export class RNodeInterface extends Interface {
   /**
    * Pushes a (possibly transposed) byte onto `buffer`, consuming KISS escape
    * sequences. Returns `true` when `byte` was an FESC marker (and the caller
-   * should skip the push); `false` once the byte has been pushed.
+   * must skip the push, and `false` once the byte has been pushed.
    * @param {number[]} buffer
    * @param {number} byte
    * @returns {boolean}
@@ -1928,7 +1929,7 @@ export class RNodeInterface extends Interface {
     }
   }
 
-  /** Derives a 0–100 link-quality figure from the latest SNR reading. */
+  /** Derives a 0 to 100 link-quality figure from the latest SNR reading. */
   _updateQuality() {
     if (this.rStatSnr === null || !this.rSf) return;
     const sfs = this.rSf - 7;
@@ -1943,7 +1944,7 @@ export class RNodeInterface extends Interface {
    * Returns a stats snapshot for this RNode, extending the base traffic
    * counters with the LoRa radio telemetry the firmware reports over KISS:
    * on-air bitrate, active radio parameters, signal quality (RSSI/SNR/Q),
-   * channel airtime & load, and battery/temperature. Fields are `null` until
+   * channel airtime and load, and battery/temperature. Fields are `null` until
    * the radio has reported them.
    * @returns {RNodeStats}
    */
@@ -1975,8 +1976,8 @@ export class RNodeInterface extends Interface {
    * Resolves once `predicate` returns true, or after `timeoutMs`. Returns the
    * final predicate value (so callers can distinguish a real hit from a
    * timeout). Polls at 50ms.
-   * While waiting, `retry` (if given) is invoked every `retryEveryMs` — used to
-   * re-send probes whose response may have been lost (e.g. detect queries sent
+   * While waiting, `retry` (if given) is invoked every `retryEveryMs`. It is used to
+   * re-send probes whose response may have been lost (for example detect queries sent
    * to a device still booting after a port-open reset).
    * @param {() => boolean} predicate
    * @param {number} timeoutMs

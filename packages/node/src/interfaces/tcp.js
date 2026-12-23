@@ -18,8 +18,8 @@ import { LogLevel, log } from "@reticulum/core/src/utils/log.js";
 /**
  * Initial TCP keepalive probe delay, in milliseconds (5 s, matching the
  * Python reference). Node only exposes the initial delay via
- * `setKeepAlive`; the finer-grained Linux `TCP_USER_TIMEOUT`/
- * `TCP_KEEPCNT`/`TCP_KEEPINTVL` knobs are not reachable from the standard API
+ * `setKeepAlive`. The finer-grained Linux `TCP_USER_TIMEOUT`,
+ * `TCP_KEEPCNT`, and `TCP_KEEPINTVL` knobs are not reachable from the standard API
  * (see work doc open question E).
  */
 const TCP_PROBE_AFTER_MS = 5000;
@@ -151,7 +151,7 @@ export class TCPClientInterface extends Interface {
     /** @type {string|null} */
     this.ifacNetkey = options.passphrase || null;
     /**
-     * Nominal bitrate (10 Mbit/s), matching the Python reference; overwritten
+     * Nominal bitrate (10 Mbit/s), matching the Python reference, and it is overwritten
      * by the parent server
      * when spawned by a {@link TCPServerInterface}.
      * @type {number}
@@ -233,7 +233,7 @@ export class TCPClientInterface extends Interface {
    * keepalive tuning, sets up the RNS streams, and dispatches `connected`.
    *
    * Used both for the initial connection and for each reconnect attempt.
-   * @returns {Promise<void>} Resolves once connected; rejects on failure.
+   * @returns {Promise<void>} Resolves once connected, and rejects on failure.
    * @protected
    */
   _establishConnection() {

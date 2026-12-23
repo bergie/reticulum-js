@@ -10,7 +10,7 @@
  * msgpack_payload (§5.3) is a 4-element array, with an optional 5th stamp:
  *   [timestamp(double), title(bin), content(bin), fields(map)] [, stamp(bin 32)]
  *
- * Signature (§5.5) is ALWAYS computed over the 4-element payload — the stamp
+ * Signature (§5.5) is ALWAYS computed over the 4-element payload. The stamp
  * is appended afterwards and stripped by the receiver before hashing.
  */
 
@@ -157,7 +157,7 @@ export class Message {
    * (DIRECT link -> opportunistic -> propagation) will always produce the identical
    * wire message ID, preserving recipient-side deduplication.
    *
-   * If `this.stamp` is set (e.g. a proof-of-work stamp from the Stamper, or a
+   * If `this.stamp` is set (for example a proof-of-work stamp from the Stamper, or a
    * ticket-derived stamp), it is appended as the 5th payload element. The
    * signature and message_id are always computed over the 4-element payload
    * (§5.5), so adding or removing a stamp never invalidates the signature.
@@ -231,8 +231,8 @@ export class Message {
    *
    * If the payload carries an optional 5th stamp element (§5.7.1), it is
    * stripped and the first four elements are re-packed before the message_id
-   * and signed_part are computed — exactly matching the Python reference's
-   * unpack behaviour, so a stamp never invalidates the signature.
+   * and signed_part are computed, exactly matching the Python reference's
+   * unpack behavior, so a stamp never invalidates the signature.
    *
    * @param {Uint8Array} wireData
    * @param {Uint8Array} [expectedDestinationHash] - Required for opportunistic delivery.
@@ -348,7 +348,7 @@ export class Message {
    * msgpack encoder variance per §5.6.
    *
    * Two candidate signed buffers are tried:
-   *   1. `this.signedPart` — computed from the raw wire payload (unstamped) or
+   *   1. `this.signedPart`: computed from the raw wire payload (unstamped) or
    *      the stamp-stripped re-pack (stamped).
    *   2. A freshly re-encoded 4-element payload, for messages that passed
    *      through a re-encoding relay whose bytes diverge from the signer's.
@@ -404,7 +404,7 @@ export class Message {
    *             || E_outbound(source_hash(16) || signature(64) || payload)
    *
    * Only the leading destination hash is in cleartext (so the node can route
-   * by recipient and compute the dedup key); the body is encrypted to the
+   * by recipient and compute the dedup key), and the body is encrypted to the
    * recipient (using their recalled ratchet when one is known, §7.4). The
    * `transientId` is SHA-256 over the whole `lxmf_data` and is the store/
    * dedup key (LXMRouter.lxmf_propagation).
@@ -413,8 +413,8 @@ export class Message {
    *
    * @param {import("@reticulum/core").Identity} sourceIdentity
    * @param {import("@reticulum/core").Destination} outboundDestination
-   *   recipient `lxmf.delivery` destination (Direction.OUT; holds the
-   *   recipient public key + recalled ratchet). Must share this message's
+   *   recipient `lxmf.delivery` destination (Direction.OUT, and it holds the
+   *   recipient public key and recalled ratchet). Must share this message's
    *   `destinationHash`.
    * @returns {Promise<{lxmfData: Uint8Array, transientId: Uint8Array, wireData: Uint8Array}>}
    */
@@ -444,7 +444,7 @@ export class Message {
   /**
    * Decrypts and reconstructs an LXMF message from its propagation
    * ("lxmf_data") form (§5.3). The destination hash is taken from the leading
-   * 16 bytes; the remainder is decrypted with the recipient's inbound
+   * 16 bytes, and the remainder is decrypted with the recipient's inbound
    * `lxmf.delivery` destination (long-term key + owned ratchet ring, §7.4).
    *
    * @param {Uint8Array} lxmfData
@@ -481,13 +481,13 @@ export class Message {
    * be encoded as an `lxm://` URI or QR code (`LXMessage.pack()` PAPER branch).
    *
    * The encrypted paper payload must fit within {@link PAPER_MDU} bytes (the
-   * QR-code capacity); a `TypeError` is thrown otherwise, mirroring the
+   * QR-code capacity), and a `TypeError` is thrown otherwise, mirroring the
    * Python reference.
    *
    * @param {import("@reticulum/core").Identity} sourceIdentity
    * @param {import("@reticulum/core").Destination} outboundDestination
-   *   recipient `lxmf.delivery` destination (Direction.OUT; holds the
-   *   recipient public key + recalled ratchet).
+   *   recipient `lxmf.delivery` destination (Direction.OUT, and it holds the
+   *   recipient public key and recalled ratchet).
    * @returns {Promise<{paperData: Uint8Array, transientId: Uint8Array, wireData: Uint8Array}>}
    * @throws {TypeError} when the encrypted paper payload exceeds `PAPER_MDU`.
    */
@@ -571,7 +571,7 @@ export class Message {
   }
 
   /**
-   * Decrypts and reconstructs an LXMF message from an `lxm://` URI — the
+   * Decrypts and reconstructs an LXMF message from an `lxm://` URI, the
    * inverse of {@link Message.toPaperUri}
    * (`LXMRouter.ingest_lxm_uri` + `lxmf_propagation`).
    *

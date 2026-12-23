@@ -2,7 +2,7 @@
  * @file constants.js
  * @description rfed v3 wire-format and policy constants.
  *
- * Mirrors the RFed standard (`RFed/spec/RFed.md`, version 3 — the standard of
+ * Mirrors the RFed standard (`RFed/spec/RFed.md`, version 3, the standard of
  * the new-version node). Values are protocol-invariant: a change silently
  * breaks interoperability with the upstream Python node, so every number here
  * carries its spec section.
@@ -11,7 +11,7 @@
 /** rfed app namespace shared by the node, device and bridge destinations. */
 export const APP_NAME = "rfed";
 
-/** The node's one RFed address — "heavy link for heavy use" (§2). */
+/** The node's one RFed address, "heavy link for heavy use" (§2). */
 export const NODE_LINK_NAME = "rfed.link";
 /** The device's wake address aspect, under the device's alias identity (§6.2). */
 export const DEVICE_NOTIFY_NAME = "rfed.notify";
@@ -25,7 +25,7 @@ export const PROTOCOL_VERSION = 3;
 
 // ── Request paths ─────────────────────────────────────────────────────────
 
-/** `/hello` — the one request that opens a device's session (§3.2). */
+/** `/hello`: the one request that opens a device's session (§3.2). */
 export const PATH_HELLO = "/hello";
 export const PATH_CHANNEL_SUBSCRIBE = "/channel/subscribe";
 export const PATH_CHANNEL_UNSUBSCRIBE = "/channel/unsubscribe";
@@ -41,7 +41,7 @@ export const PATH_NOTIFY_UNREGISTER = "/notify/unregister";
 export const PATH_PROPAGATION_UPLOAD = "/propagation/upload";
 export const PATH_PROPAGATION_GET = "/propagation/get";
 export const PATH_BACKUP = "/backup";
-/** Forget me — ends every registration at the node (§3.6). */
+/** Forget me: ends every registration at the node (§3.6). */
 export const PATH_FORGET = "/forget";
 /** Node → device pushes on the device's link (§3.3). */
 export const PATH_CHANNEL_DELIVERY = "/channel/delivery";
@@ -76,7 +76,7 @@ export const DISTRO_SYNC_MARK = new TextEncoder().encode("rfed.distro.sync");
 
 /**
  * The 4-byte ASCII magic that prefixes the RTID source-identity prelude inside
- * the channel EC envelope. Between-clients framing; posts are opaque `bin` to
+ * the channel EC envelope. It is between-clients framing, and posts are opaque `bin` to
  * the node (§4.2).
  */
 export const MAGIC_RTID = new Uint8Array([0x52, 0x54, 0x49, 0x44]); // "RTID"
@@ -107,15 +107,15 @@ export const RELAY_LIMIT = 4;
 export const WAKES_IN_FLIGHT = 2;
 /** Distro Sync wakes at 64 waiting messages of the Distro (§5.5). */
 export const DISTRO_SYNC_WAKE_COUNT = 64;
-/** …or with the whole queue three-quarters full (§5.5). */
+/** Or when the whole queue is three-quarters full (§5.5). */
 export const QUEUE_FULL_FRACTION = 0.75;
-/** Node peer sync: the most one hand-over carries (§9.2; megabyte = 1e6 bytes). */
+/** Node peer sync: the most one hand-over carries (§9.2, with megabyte = 1e6 bytes). */
 export const HANDOVER_MAX_BYTES = 100_000_000;
 /** Node peer sync: the hour's budget for all peers together (§9.2). */
 export const HANDOVER_HOURLY_BYTES = 1000_000_000;
 /** Bytes a node remembers every stored item's id for (§10). */
 export const ID_MEMORY_SECS = 180 * 24 * 3600;
-/** The 100 MB hand-over cap's internal cap on queued pushes… (not spec) */
+/** The 100 MB hand-over cap's internal cap on queued pushes (not spec) */
 
 // ── Expiry (§10) ──────────────────────────────────────────────────────────
 
@@ -148,7 +148,7 @@ export const VIP_QUEUE_LIMIT = 1024;
 export const DEFAULT_PULL_BATCH_LIMIT = 25;
 /** Whole-queue cap across all devices (§10). */
 export const GLOBAL_QUEUE_LIMIT = 4096;
-/** Default storage for posts and Distro messages (§10; megabyte = 1e6). */
+/** Default storage for posts and Distro messages (§10, with megabyte = 1e6). */
 export const DEFAULT_STORAGE_LIMIT_BYTES = 2000_000_000;
 
 /**

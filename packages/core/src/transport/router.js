@@ -2,14 +2,14 @@ import { bytesEqual, toHex } from "../utils/encoding.js";
 import { LogLevel, log } from "../utils/log.js";
 
 /**
- * One week in ms — the path-liveness horizon (Transport.PATHFINDER_E ==
+ * One week in ms: the path-liveness horizon (Transport.PATHFINDER_E ==
  * Transport.DESTINATION_TIMEOUT). It serves two distinct purposes:
  *   - **Cull**: a route is dropped when it has been *unused* for this long
- *     (last-used timestamp + DESTINATION_TIMEOUT); the timestamp is refreshed
+ *     (last-used timestamp + DESTINATION_TIMEOUT), and the timestamp is refreshed
  *     on every outbound send, so a path in active use never times out.
  *   - **Ingestion `expires`**: set once when an announce is learned
  *     (`now + PATHFINDER_E`) and used *only* for the longer-hop replacement
- *     decision — never for culling.
+ *     decision, never for culling.
  * Interface-mode-specific expiries (Access Point / Roaming) are a
  * transport-instance concern and not yet modelled here.
  */
@@ -36,14 +36,14 @@ export const PathState = {
  * A routing table entry mapping a destination to its next hop.
  * @typedef {Object} Route
  * @property {import("../interfaces/base.js").Interface|null} interface The
- *   interface the destination was announced through — i.e. the outbound
+ *   interface the destination was announced through, that is, the outbound
  *   interface to use to reach the next hop. `null` for announces injected
- *   without a receiving interface (e.g. local-client synthesis), and for routes
+ *   without a receiving interface (for example local-client synthesis), and for routes
  *   hydrated from storage until {@link RoutingTable#getRoute} lazily
  *   re-associates it via {@link Route#interfaceName}.
  * @property {string|null} interfaceName Persisted name of the learning
  *   interface, used to lazily re-associate the live {@link interface} reference
- *   after a restart (the object itself can't be serialised). `null` when the
+ *   after a restart (the object itself cannot be serialized). `null` when the
  *   route was learned without an interface.
  * @property {Uint8Array} nextHop The 16-byte address of the next transport hop.
  *   This is the announcing transport node's `transport_id` (read from a HEADER_2
@@ -52,13 +52,13 @@ export const PathState = {
  * @property {number} hops Distance to the destination.
  * @property {number} timestamp ms epoch of the last route *use* (outbound
  *   send). The cull drops a route once `timestamp + PATH_EXPIRY_MS` is in the
- *   past; refreshed on every send so an active path never times out.
+ *   past, and it is refreshed on every send so an active path never times out.
  * @property {number} expires ms epoch set once at announce ingestion
  *   (`now + PATH_EXPIRY_MS`). Used *only* for the longer-hop replacement
- *   decision — **not** for culling.
+ *   decision, and **not** for culling.
  * @property {Uint8Array[]} randomBlobs Recorded announce `random_hash`es, used
  *   for replay defense and path-table replacement ordering (§4.5 step 6.3).
- * @property {number} state Path liveness ({@link PathState}); defaults to
+ * @property {number} state Path liveness ({@link PathState}), and it defaults to
  *   {@link PathState.UNKNOWN}. Reset to `UNKNOWN` whenever the entry is
  *   replaced by a fresh announce.
  */
@@ -110,8 +110,8 @@ export class RoutingTable {
     /**
      * Resolves a persisted interface name back to a live Interface, so routes
      * hydrated from storage (whose `interface` is `null`) can re-associate the
-     * correct outbound medium on first access. Set by {@link import("../transport.js").TransportCore};
-     * `null` for a standalone/test table (routes then fall back to the default
+     * correct outbound medium on first access. Set by {@link import("../transport.js").TransportCore},
+     * and it is `null` for a standalone/test table (routes then fall back to the default
      * interface at send time).
      * @type {((name: string) => import("../interfaces/base.js").Interface|null)|null}
      */
@@ -121,11 +121,11 @@ export class RoutingTable {
   /**
    * Ingests a validated announce into the path table.
    *
-   * Acceptance rules (Transport.py ~1759–1830):
-   *   - a `random_blob` already recorded for this destination is always rejected;
-   *   - unknown destination → add;
+   * Acceptance rules (Transport.py ~1759 to 1830):
+   *   - a `random_blob` already recorded for this destination is always rejected,
+   *   - an unknown destination is added,
    *   - `hops <= existing.hops` → add only if emitted more recently than the
-   *     stored timebase (shorter-or-equal path that is also newer wins);
+   *     stored timebase (a shorter-or-equal path that is also newer wins),
    *   - `hops > existing.hops` → add only if the stored path has expired, or the
    *     new announce was emitted more recently than the stored one.
    *
@@ -135,10 +135,10 @@ export class RoutingTable {
    * @param {number} entry.hops
    * @param {import("../interfaces/base.js").Interface|null} entry.viaInterface
    * @param {Uint8Array} entry.randomBlob 10-byte announce `random_hash`.
-   * @param {number} [entry.expires] ms epoch; defaults to now + PATH_EXPIRY_MS.
-   *   Stored as the ingestion `expires`; used only for the longer-hop
+   * @param {number} [entry.expires] ms epoch, and it defaults to now + PATH_EXPIRY_MS.
+   *   Stored as the ingestion `expires` and used only for the longer-hop
    *   replacement decision, never for culling.
-   * @param {number} [entry.timestamp] ms epoch of last use; defaults to now.
+   * @param {number} [entry.timestamp] ms epoch of last use, and it defaults to now.
    *   The cull basis. Overridden by the persistor on hydration to restore the
    *   real last-used time.
    * @returns {boolean} `true` if the route was added or replaced.
@@ -285,7 +285,7 @@ export class RoutingTable {
 
   /**
    * Rewrites the hop count of a known path (link path-rebalance at the
-   * terminus). Leaves the next hop / interface / state untouched — only
+   * terminus). Leaves the next hop, interface, and state untouched, and only
    * corrects the distance estimate after a link handshake reveals the real
    * path length.
    * @param {Uint8Array} destinationHash
@@ -302,15 +302,15 @@ export class RoutingTable {
   /**
    * Looks up the best-known route for a destination hash.
    *
-   * Two lazy behaviours, both evaluated on access (a leaf has no periodic
+   * Two lazy behaviors, both evaluated on access (a leaf has no periodic
    * tables-cull job, unlike the reference implementations' transport jobs):
    *   - **Cull on last-used**: drops the route once it has been *unused* for
    *     {@link PATH_EXPIRY_MS} (`route.timestamp + PATH_EXPIRY_MS`). The frozen ingestion
-   *     `expires` is intentionally **not** used here — it is for the
+   *     `expires` is intentionally **not** used here, because it is for the
    *     longer-hop replacement decision only, and a path in active use must not
    *     be culled just because its announce is old.
    *   - **Interface re-association**: a route hydrated from storage has
-   *     `interface: null`; resolve the live reference by name (via
+   *     `interface: null`, so resolve the live reference by name (via
    *     {@link RoutingTable#interfaceResolver}) so egress and bitrate-adaptive
    *     timeouts use the correct medium.
    *

@@ -13,14 +13,14 @@ import { Packet } from "./packet.js";
 export class Reticulum {
   /**
    * Minimum acceptable interface bitrate in bits/s. A configured
-   * bitrate below this is ignored so the interface keeps its default — used
+   * bitrate below this is ignored so the interface keeps its default, used
    * for config-time validation only. It does **not** cause interfaces to be
-   * skipped in routing; the reference implementations behave the same.
+   * skipped in routing. The reference implementations behave the same.
    */
   static MINIMUM_BITRATE = 5;
   /**
    * The network MTU in bytes (`RNS.Reticulum.MTU`). The largest packet the
-   * network will carry; feeds the bitrate-adaptive timeout math
+   * network will carry, and feeds the bitrate-adaptive timeout math
    * ({@link TransportCore.firstHopTimeout}).
    */
   static MTU = 500;
@@ -31,7 +31,7 @@ export class Reticulum {
    */
   static DEFAULT_PER_HOP_TIMEOUT_SECS = 6;
   /**
-   * The default interface gravity applied when an interface doesn't specify one
+   * The default interface gravity applied when an interface does not specify one
    * (`RNS.Interfaces.Interface.Interface.DEFAULT_GRAVITY`). Higher gravity =
    * preferred for paths when the same announce is heard on multiple interfaces.
    */
@@ -50,23 +50,23 @@ export class Reticulum {
    * Initializes the Reticulum engine.
    * @param {Object} config - Configuration options for the node.
    * @param {import("../storage/storage.js").StorageAdapter} [config.storageAdapter] - Interface for persisting identities and caches.
-   * @param {import("./resource.js").Bzip2} [config.compressionProvider] - Engine for handling bz2 Resources (e.g., for rngit).
-   * @param {boolean} [config.useImplicitProof] - §6.5.2 PROOF form for opportunistic DATA: `true` (default, upstream) emits the 64-byte implicit body; `false` emits the 96-byte explicit body.
+   * @param {import("./resource.js").Bzip2} [config.compressionProvider] - Engine for handling bz2 Resources (for example, for rngit).
+   * @param {boolean} [config.useImplicitProof] - §6.5.2 PROOF form for opportunistic DATA. `true` (default, upstream) emits the 64-byte implicit body, and `false` emits the 96-byte explicit body.
    * @param {number} [config.defaultGravity] - Default interface gravity applied
-   *   to any interface that doesn't specify one. Higher gravity = preferred
+   *   to any interface that does not specify one. A higher gravity is preferred
    *   for paths. Defaults to
    *   {@link Reticulum.DEFAULT_GRAVITY} (0).
    * @param {import("../interfaces/base.js").IngressControlConfig} [config.ingressControl] -
    *   Node-global ingress burst-control overrides applied to every interface
-   *   at `addInterface` time (node-level `ic_*` options —
-   *   there is no per-interface form). Absent keys keep the defaults.
+   *   at `addInterface` time (node-level `ic_*` options,
+   *   since there is no per-interface form). Absent keys keep the defaults.
    *   Per-interface programmatic control (including `iface.ingressControl =
    *   false` to opt out) always remains available.
    * @param {boolean} [config.enableDiscovery] - When true, start an
    *   {@link InterfaceDiscovery} listener on the transport `"announce"` event
    *   so a leaf can discover connectable transport-node interfaces on the
    *   `rnstransport.discovery.interface` aspect.
-   *   v1 is surface-only — no auto-connect.
+   *   v1 is surface-only, so it does not auto-connect.
    * @param {Object} [config.discovery] - Extra options forwarded to the
    *   {@link InterfaceDiscovery} constructor when `enableDiscovery` is true
    *   (`requiredValue`, `discoverySources`, `networkIdentity`, `backboneSupport`).
@@ -74,7 +74,7 @@ export class Reticulum {
    *   mirroring the Python reference's `[stamps]` config section. The knobs
    *   are process-wide (they map onto the Python `Transport` class
    *   attributes). Upstream rollout defaults: everything verified, nothing
-   *   emitted, nothing enforced in 1.6.0; emission on in 1.6.1; enforcement
+   *   emitted, and nothing enforced in 1.6.0. Emission is on in 1.6.1, and enforcement
    *   on in 1.6.2.
    * @param {boolean} [config.stamps.enableStamping] - Turn on emission of
    *   destination announce stamps, path request stamps and link request
@@ -100,7 +100,7 @@ export class Reticulum {
    * @param {number} [config.stamps.lrCost] - Required link request cost
    *   when a destination announced none (Python `lr_cost`, default 12.5).
    * @param {number | string} [config.logLevel] - Initial log threshold. Accepts
-   *   a {@link LogLevel} value or a level name (`"DEBUG"`, `"NOTICE"`, …).
+   *   a {@link LogLevel} value or a level name (`"DEBUG"`, `"NOTICE"`, and more).
    *   Takes precedence over the `RETICULUM_LOG_LEVEL` environment variable.
    *   See `src/utils/log.js`.
    */
@@ -215,7 +215,7 @@ export class Reticulum {
   /**
    * Attaches a physical or virtual network interface to the router.
    *
-   * Connecting to a local shared instance is now the caller's job — use the
+   * Connecting to a local shared instance is now the caller's job. Use the
    * `LocalClientInterface.connectToSharedInstance()` static factory (from
    * `@reticulum/node/src/interfaces/local_client.js`) and pass the resulting
    * interface here. Keeping shared-instance discovery out of the core keeps
@@ -311,7 +311,7 @@ export class Reticulum {
   /**
    * The bitrate-adaptive proof timeout for a single hop toward the destination,
    * in seconds (`RNS.Reticulum.get_first_hop_timeout`). Delegates to
-   * {@link TransportCore.firstHopTimeout}; falls back to
+   * {@link TransportCore.firstHopTimeout}, and falls back to
    * {@link Reticulum.DEFAULT_PER_HOP_TIMEOUT_SECS} when no route / bitrate is known.
    * @param {Uint8Array} destinationHash
    * @returns {number} seconds
@@ -325,7 +325,7 @@ export class Reticulum {
    * `null` when no online interface reports a usable bitrate.
    * Delegates to
    * {@link TransportCore.lowestInterfaceBitrate}. (The Python reference also
-   * has a shared-instance RPC branch; reticulum-js has no shared-instance
+   * has a shared-instance RPC branch, but reticulum-js has no shared-instance
    * model yet, so only the local delegation is exposed.)
    * @returns {number|null}
    */
@@ -336,8 +336,8 @@ export class Reticulum {
   /**
    * A full round trip for an MTU on the slowest currently-online interface,
    * plus per-hop grace, in seconds (`RNS.Reticulum.get_medium_path_timeout`).
-   * Delegates to {@link TransportCore.mediumPathTimeout}; returns `0` when no
-   * online interface bitrate is known. (No shared-instance RPC branch — see
+   * Delegates to {@link TransportCore.mediumPathTimeout} and returns `0` when no
+   * online interface bitrate is known. (No shared-instance RPC branch, see
    * {@link getLowestInterfaceBitrate}.)
    * @returns {number} seconds
    */
@@ -361,11 +361,11 @@ export class Reticulum {
   /**
    * Graceful shutdown: stops interface discovery, disconnects every attached
    * interface, and flushes the persistence layer so the final debounced batch
-   * isn't lost. A per-interface disconnect failure is logged and the rest
+   * is not lost. A per-interface disconnect failure is logged and the rest
    * still proceed. Idempotent.
    *
    * Links and their channels are not torn down here (they are owned by the
-   * application's destinations); they terminate when their interfaces close.
+   * application's destinations), and they terminate when their interfaces close.
    * @returns {Promise<void>}
    */
   async stop() {

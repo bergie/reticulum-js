@@ -1,10 +1,10 @@
 /**
  * @file rfed.js
  * @description Node.js filesystem persistence for the rfed v3 stores
- *   (RFed §10 — the standard of the new-version node).
+ *   (RFed §10, the standard of the new-version node).
  *
  * On-disk layout under the configured `directory` (disk format is
- * implementation-specific — a JS node and an upstream node do not share a
+ * implementation-specific, because a JS node and an upstream node do not share a
  * disk):
  *
  *   <dir>/items/<id_hex>.bin      — one item per file (mtime = `received`)
@@ -12,8 +12,8 @@
  *   <dir>/subscriptions.rmp       — msgpack of subscription records
  *   <dir>/deferred_delivery.rmp   — msgpack of deferred-queue records
  *
- * The stores expose `exportRecords()`/`importRecords()` serialization seams;
- * this module owns the on-disk layout and (de)serialization timing. Tables
+ * The stores expose `exportRecords()` and `importRecords()` serialization seams,
+ * and this module owns the on-disk layout and (de)serialization timing. Tables
  * are msgpack-encoded via `@reticulum/core`'s `MsgPack` so the core layer
  * stays free of `node:` imports.
  *
@@ -35,7 +35,7 @@ import { DeferredQueue, ItemStore, SubscriptionTable } from "@reticulum/rfed";
 
 /**
  * Persists the three rfed stores to disk. Items are written per-file under
- * `<dir>/items/` (stale files removed first); the two table files are
+ * `<dir>/items/` (stale files removed first), and the two table files are
  * overwritten atomically.
  *
  * @param {string} directory

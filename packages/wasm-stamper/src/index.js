@@ -1,7 +1,7 @@
 /**
  * @module @reticulum/wasm-stamper
- * @description Fast WASM proof-of-work stamp engine for reticulum-js — the
- *   browser counterpart to `@reticulum/node`'s fast stamper (work docs #45
+ * @description Fast WASM proof-of-work stamp engine for reticulum-js. It is the
+ *   browser counterpart of the `@reticulum/node` fast stamper (work docs #45
  *   and #51).
  *
  *   `@reticulum/core`'s default stamp engine is pure WebCrypto, which runs
@@ -13,12 +13,12 @@
  *
  *   This package installs a drop-in engine backed by
  *   [hash-wasm](https://github.com/Daninet/hash-wasm)'s hand-tuned
- *   WebAssembly SHA-256, which — unlike WebCrypto — can save and restore
- *   hash state. The workblock is built with WASM HMAC-SHA256 (~10× faster),
+ *   WebAssembly SHA-256, which, unlike WebCrypto, can save and restore
+ *   hash state. The workblock is built with WASM HMAC-SHA256 (about 10 times faster),
  *   and stamp trials hash only the 32-byte stamp against a saved SHA-256
- *   midstate (~300× faster per trial, ~200× end-to-end). One-shot hashing
+ *   midstate (about 300 times faster per trial, about 200 times end to end). One-shot hashing
  *   and validation stay on the native Web Crypto API, which absorbs large
- *   workblocks faster than WASM — keeping receivers fast.
+ *   workblocks faster than WASM, keeping receivers fast.
  *
  *   The wire format and validation semantics are byte-identical to the
  *   default engine (and the Python `LXStamper` reference): stamps generated
@@ -29,8 +29,8 @@
  *     import { useWasmStamper } from "@reticulum/wasm-stamper";
  *     useWasmStamper();
  *
- *   On Node.js, prefer `useNodeStamper()` from `@reticulum/node` instead —
- *   it is slightly faster, needs no extra dependency, and runs stamping in
+ *   On Node.js, prefer `useNodeStamper()` from `@reticulum/node` instead.
+ *   It is slightly faster, needs no extra dependency, and runs stamping in
  *   a worker thread. This package exists for browsers (and any runtime
  *   where hash-wasm's WASM is faster than WebCrypto), and also avoids
  *   `crypto.subtle` for stamp generation, so it works outside Secure

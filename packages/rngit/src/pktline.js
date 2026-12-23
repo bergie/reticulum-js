@@ -4,7 +4,7 @@
  * used to synthesize the HTTP responses isomorphic-git's fetch/clone parse.
  *
  * A pkt-line is `<4-hex lowercase length><payload>` where the length includes
- * the 4 header bytes. `0000` is a flush packet; payloads conventionally end
+ * the 4 header bytes. `0000` is a flush packet, and payloads conventionally end
  * with `\n`.
  */
 
@@ -38,7 +38,7 @@ export function encodePktLine(payload) {
 
 /**
  * Decodes a full pkt-line stream into its payloads. Flush packets are
- * returned as `null` entries; a trailing partial pkt-line throws.
+ * returned as `null` entries, and a trailing partial pkt-line throws.
  *
  * @param {Uint8Array} data
  * @returns {(Uint8Array|null)[]}

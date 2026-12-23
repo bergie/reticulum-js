@@ -57,8 +57,8 @@ import { generateStamp, WORKBLOCK_EXPAND_ROUNDS_PN } from "./stamper.js";
 
 /**
  * Upper bound (ms) for awaiting an outgoing Resource transfer to reach
- * COMPLETE. `Resource.advertise()` only sends the advertisement — the actual
- * data is pulled by the receiver via RESOURCE_REQ — so callers MUST await the
+ * COMPLETE. `Resource.advertise()` only sends the advertisement. The actual
+ * data is pulled by the receiver via RESOURCE_REQ, so callers MUST await the
  * transfer before reporting success, otherwise the message is lost if the
  * link comes down (or the process exits) first. The JS Resource has no
  * sender-side watchdog yet, so this bounds the wait on a dead link.
@@ -66,7 +66,7 @@ import { generateStamp, WORKBLOCK_EXPAND_ROUNDS_PN } from "./stamper.js";
 /**
  * Upper bound (ms) for establishing an outbound DIRECT delivery link before
  * falling back to opportunistic delivery. A reachable peer completes the
- * handshake in a couple of RTTs; this bounds the wait on an unreachable one so
+ * handshake in a couple of RTTs. This bounds the wait on an unreachable one so
  * `send()` does not stall indefinitely.
  */
 const DIRECT_LINK_TIMEOUT_MS = 10_000;
@@ -74,9 +74,9 @@ const DIRECT_LINK_TIMEOUT_MS = 10_000;
 /**
  * How long (ms) to wait for a path-response announce after requesting a path
  * before attempting a DIRECT link anyway (7 s, matching the Python
- * reference). A LINKREQUEST with no known path is broadcast and won't reach a
+ * reference). A LINKREQUEST with no known path is broadcast and will not reach a
  * multi-hop peer, so when no path is known we request one and wait for the
- * announce before initiating — recovering a stale/expired path after a
+ * announce before initiating, recovering a stale or expired path after a
  * restart.
  */
 const PATH_REQUEST_WAIT_MS = 7_000;
@@ -86,7 +86,7 @@ const PATH_REQUEST_WAIT_MS = 7_000;
  * are only ever inserted once (a repeat delivery is dropped, not re-inserted),
  * so insertion order is chronological order and the oldest entry is evicted
  * first. The Python reference persists its delivered-id set to disk and prunes
- * it in its jobs loop; we keep the cache in memory, and 4096 entries spans
+ * it in its jobs loop. We keep the cache in memory, and 4096 entries span
  * days of mesh traffic in one process while staying trivially small.
  */
 const DELIVERED_MESSAGE_CACHE_MAX = 4096;
@@ -95,7 +95,7 @@ const DELIVERED_MESSAGE_CACHE_MAX = 4096;
  * Total cap on messages parked while their sender's identity is unknown,
  * across every link bucket plus the opportunistic bucket. Parking is meant
  * to span a handshake gap (LINKIDENTIFY or an announce), not to queue for an
- * absent sender — the cap bounds what a flood of unknown-sender traffic can
+ * absent sender. The cap bounds what a flood of unknown-sender traffic can
  * pin in memory, dropping the oldest parked messages first.
  */
 export const MAX_PARKED_MESSAGES = 128;
@@ -115,8 +115,8 @@ export class LXMRouter extends EventTarget {
    *   #45). The engine swap is global: it replaces the WebCrypto default for
    *   every stamp operation in the process (message stamp generation, propagation
    *   blob validation, peering), which is what a busy propagation node or heavy
-   *   sender wants. Platform packages ship ready-made engines — e.g.
-   *   `nodeStamper` from `@reticulum/node` — and omitting the option keeps the
+   *   sender wants. Platform packages ship ready-made engines (for example
+   *   `nodeStamper` from `@reticulum/node`), and omitting the option keeps the
    *   browser-safe WebCrypto default.
    */
   constructor(identity, rnsCore, options = {}) {
@@ -176,7 +176,7 @@ export class LXMRouter extends EventTarget {
     this.processedTransientIds = new Map();
     /** Epoch seconds of the last lazy processed-id prune (0 = due immediately). */
     this._lastProcessedPrune = 0;
-    /** True while a {@link syncPeers} pass is running; overlapping passes skip. */
+    /** True while a {@link syncPeers} pass is running, and overlapping passes skip. */
     this._peerSyncRunning = false;
     // Tracks message ids (§5.5) of messages already
     // delivered through the "message" event, so the same message arriving
@@ -190,7 +190,7 @@ export class LXMRouter extends EventTarget {
     this.peers = new Map();
     /**
      * Cap on peered propagation nodes (Python `LXMRouter.MAX_PEERS`, lxmd
-     * default 20). Peering beyond the cap is refused; {@link rotatePeers}
+     * default 20). Peering beyond the cap is refused, and {@link rotatePeers}
      * makes headroom by dropping the least-useful peers.
      * @type {number}
      */
@@ -284,7 +284,7 @@ export class LXMRouter extends EventTarget {
    *
    * Sets the announce `app_data` from `displayName`/`stampCost` (so every
    * periodic announce advertises the same name), then delegates to
-   * {@link Destination.startAnnouncing} on the delivery destination — which
+   * {@link Destination.startAnnouncing} on the delivery destination, which
    * fires the first announce immediately and repeats every `intervalMs`.
    *
    * This replaces the one-shot {@link announce} for the common "announce and
@@ -356,10 +356,10 @@ export class LXMRouter extends EventTarget {
    * submitted messages received via link Resources.
    *
    * The node stores propagated messages addressed to *other* identities and
-   * serves them to clients over `/get`; messages addressed to this router's
+   * serves them to clients over `/get`, and messages addressed to this router's
    * own delivery identity are locally delivered (decrypted + dispatched as a
    * `message` event). Returns the {@link PropagationNode} for direct access
-   * (e.g. inspecting {@link PropagationNode.store}).
+   * (for example inspecting {@link PropagationNode.store}).
    *
    * Call {@link announcePropagationNode} afterwards to broadcast the node.
    *
@@ -538,7 +538,7 @@ export class LXMRouter extends EventTarget {
   /**
    * Establishes (or updates) a peering relationship with another propagation
    * node (`LXMRouter.peer`). The peer's advertised limits and costs are read
-   * from its app_data; messages this node stores are then offered to it on the
+   * from its app_data, and messages this node stores are then offered to it on the
    * next {@link syncPeers}.
    *
    * @param {Uint8Array} destinationHash Peer's `lxmf.propagation` hash.
@@ -635,7 +635,7 @@ export class LXMRouter extends EventTarget {
    * Overlapping passes skip: drivers call this on an interval, and a pass can
    * legitimately outlive one interval (a slow transfer, a backlog of peers).
    * Running two passes concurrently would sync the same peer over two links
-   * at once — the second pass is a no-op instead.
+   * at once. The second pass is a no-op instead.
    * @returns {Promise<void>}
    */
   async syncPeers() {
@@ -883,7 +883,7 @@ export class LXMRouter extends EventTarget {
   /**
    * Awaits an outgoing Resource transfer reaching COMPLETE.
    *
-   * `Resource.advertise()` only emits the RESOURCE_ADV; the receiver then
+   * `Resource.advertise()` only emits the RESOURCE_ADV, and the receiver then
    * drives the transfer by sending RESOURCE_REQ, and the sender validates a
    * final RESOURCE_PRF. A caller that returns straight after `advertise()`
    * (as propagation submit and large DIRECT delivery previously did) reports
@@ -1046,9 +1046,9 @@ export class LXMRouter extends EventTarget {
    * Drops processed-transient-id entries older than
    * {@link PROCESSED_TID_TTL_SECS} (the Python reference's
    * `MESSAGE_EXPIRY * 6` cleanup). Entries past the TTL can no longer
-   * collide with a live message; without the sweep the dedup map grows
+   * collide with a live message. Without the sweep the dedup map grows
    * without bound over a node's lifetime.
-   * @param {number} [now] Epoch seconds; defaults to now.
+   * @param {number} [now] Epoch seconds, and it defaults to now.
    * @returns {number} count of pruned entries.
    * @private
    */
@@ -1067,7 +1067,7 @@ export class LXMRouter extends EventTarget {
   /**
    * Periodic router maintenance (the Python reference's jobs-loop cleanup):
    * prunes aged entries from the processed-transient-id dedup map. A runner
-   * calls this on its maintenance interval; the insert path also prunes
+   * calls this on its maintenance interval, and the insert path also prunes
    * lazily, so calling this is an optimization, not a requirement.
    * @returns {{ processed: number }} count of pruned processed-id entries.
    */
@@ -1485,18 +1485,18 @@ export class LXMRouter extends EventTarget {
   /**
    * Dispatches a fully-received, signature-verified message to listeners as a
    * `message` event. When `senderIdentity` is provided the signature is
-   * re-checked and a failure raises (cryptographic proof failed); when it is
-   * `null` (e.g. a paper message whose sender we have not announced with yet)
+   * re-checked and a failure raises (cryptographic proof failed), and when it is
+   * `null` (for example a paper message whose sender we have not announced with yet)
    * the message is still delivered, mirroring Python's
-   * `lxmf_delivery` SOURCE_UNKNOWN behaviour.
+   * `lxmf_delivery` SOURCE_UNKNOWN behavior.
    *
    * Deduplicates by message id before dispatching (the Python reference's
-   * has-message check): every delivery of the same wire message — over a
+   * has-message check): every delivery of the same wire message (over a
    * link, as an opportunistic packet, via a propagation-node sync, through the
-   * embedded node's local delivery, or re-ingested from a paper URI — carries
+   * embedded node's local delivery, or re-ingested from a paper URI) carries
    * the same id, so the second and later copies are dropped instead of
    * re-dispatched (which would re-run message handlers and duplicate replies).
-   * Returns whether the message was dispatched; `false` means it was a
+   * Returns whether the message was dispatched, and `false` means it was a
    * duplicate.
    *
    * @param {Message} message
@@ -1571,7 +1571,7 @@ export class LXMRouter extends EventTarget {
   }
 
   /**
-   * Call this when a new Identity is cached (e.g., in your IDENTIFY handler).
+   * Call this when a new Identity is cached (for example, in your IDENTIFY handler).
    * It checks if any parked messages are now ready for processing.
    *
    * Pass `null` to re-process an opportunistic (linkless) parked message.
@@ -1616,7 +1616,7 @@ export class LXMRouter extends EventTarget {
   /**
    * Re-processes every parked message whose sender identity may now be known
    * (typically called after a just-validated announce made a previously-
-   * unknown identity available — first-contact opportunistic delivery).
+   * unknown identity available, that is, first-contact opportunistic delivery).
    *
    * Each entry is fed back through {@link _processIncomingMessage}: if the
    * identity is still unknown it is re-parked (without re-requesting the
@@ -1665,7 +1665,7 @@ export class LXMRouter extends EventTarget {
    * disable stamp enforcement (`LXMRouter.lxmf_propagation` is_paper_message).
    *
    * The sender's signature is verified when their identity is already known
-   * (recalled from a prior announce); otherwise the message is still delivered
+   * (recalled from a prior announce), and otherwise the message is still delivered
    * with an unverified signature, exactly like the Python reference.
    *
    * @param {string} uri - The `lxm://` paper message URI.
@@ -1704,9 +1704,9 @@ export class LXMRouter extends EventTarget {
    * Serializes and sends an LXMF message.
    *
    * Delivery method mirrors the Python reference:
-   *   - a provided `linkId` is reused (DIRECT over an existing link);
-   *   - otherwise a DIRECT link to the recipient is established (and cached);
-   *   - if no DIRECT link can be established, falls back to a single
+   *   - a provided `linkId` is reused (DIRECT over an existing link),
+   *   - otherwise a DIRECT link to the recipient is established (and cached),
+   *   - if no DIRECT link can be established, it falls back to a single
    *     opportunistic packet.
    *
    * On a link this initiates, LINKIDENTIFY is sent once before the message DATA
@@ -1722,9 +1722,9 @@ export class LXMRouter extends EventTarget {
    * Serializes and sends an LXMF message.
    *
    * Delivery method mirrors the Python reference with automated fallback:
-   *   - a provided `linkId` is reused (DIRECT over an existing link);
-   *   - otherwise a DIRECT link to the recipient is established (and cached);
-   *   - if DIRECT link fails or cannot be established, escalates according to `fallback`
+   *   - a provided `linkId` is reused (DIRECT over an existing link),
+   *   - otherwise a DIRECT link to the recipient is established (and cached),
+   *   - if DIRECT link fails or cannot be established, it escalates according to `fallback`
    *     ("opportunistic" -> "propagation" -> "none").
    *
    * On a link this initiates, LINKIDENTIFY is sent once before the message DATA
@@ -1909,7 +1909,7 @@ export class LXMRouter extends EventTarget {
    * Opportunistic fallback delivery: a single encrypted DATA packet addressed
    * directly to the recipient's lxmf.delivery destination (LXMF.md §5.1).
    *
-   * The leading destination hash is stripped from the LXMF body — it is
+   * The leading destination hash is stripped from the LXMF body. It is
    * conveyed by the outer Reticulum packet envelope and re-prepended by the
    * receiver (matching the Python reference). The remainder is encrypted
    * with the recipient's public key via Destination.send, exactly mirroring
@@ -1918,8 +1918,8 @@ export class LXMRouter extends EventTarget {
    * The send is **settled**, not fire-and-forget: the tracked packet receipt
    * is awaited, so the returned promise resolves only once the receiver's
    * PROOF arrives (Python's per-message delivery state) and **rejects** when
-   * the proof wait times out — the mesh silently dropped the packet (stale
-   * path, offline recipient, …). Without this, callers reported success at
+   * the proof wait times out. The mesh silently dropped the packet (stale
+   * path, offline recipient, and more). Without this, callers reported success at
    * framer-write time and never learned delivery was failing.
    *
    * Factored out of {@link send} so the opportunistic path stays reachable as a
@@ -2065,7 +2065,7 @@ export class LXMRouter extends EventTarget {
    * DIRECT delivery is the default outbound method in the Python reference and
    * the channel mobile LXMF clients listen on for replies. Returns the link, or
    * `null` when the recipient's identity is unknown or the handshake fails /
-   * times out — the caller should then fall back to opportunistic delivery.
+   * times out. The caller must then fall back to opportunistic delivery.
    *
    * @param {Uint8Array} destinationHash
    * @param {{ solicit?: boolean, timeoutMs?: number }} [options]

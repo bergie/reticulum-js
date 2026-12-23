@@ -1,6 +1,6 @@
 /**
  * @module index
- * @description @reticulum/rngit — Git repositories over Reticulum.
+ * @description @reticulum/rngit: Git repositories over Reticulum.
  *
  * An rngit-compatible client and transport for
  * [isomorphic-git](https://isomorphic-git.org): clone and fetch from
@@ -17,7 +17,7 @@
  *
  * The package is transport-agnostic: `clone`/`fetch` accept a
  * {@link RngitClient} built on any Reticulum instance (shared rnsd
- * connection, AutoInterface, TCP, WebSocket…) matching the caller's
+ * connection, AutoInterface, TCP, WebSocket, and more) matching the caller's
  * platform.
  */
 

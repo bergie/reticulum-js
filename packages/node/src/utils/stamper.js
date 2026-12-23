@@ -1,7 +1,7 @@
 /**
  * @file stamper.js
  * @description Fast `node:crypto` stamp engine for `@reticulum/node`
- *   (work doc #45) — an optional, drop-in replacement for the WebCrypto
+ *   (work doc #45), an optional, drop-in replacement for the WebCrypto
  *   default engine in `@reticulum/core`'s `utils/stamper.js`.
  *
  *   Install it explicitly (importing this module has no side effects):
@@ -11,13 +11,13 @@
  *
  *   Compared to the WebCrypto default, this engine:
  *
- *   - builds workblocks with `hkdfSync` + `createHash` (~18× faster);
- *   - validates stamps via `hash.copy()` + `update(stamp)` (~30× faster per
+ *   - builds workblocks with `hkdfSync` and `createHash` (about 18 times faster),
+ *   - validates stamps via `hash.copy()` and `update(stamp)` (about 30 times faster per
  *     trial), with bytewise digest comparison against the
- *     `2^(256 - targetCost)` threshold instead of BigInt/hex round-trips;
+ *     `2^(256 - targetCost)` threshold instead of BigInt and hex round-trips,
  *   - caches workblocks in an LRU keyed by material + expansion rounds, so
  *     re-validating the same transient id costs one digest instead of a full
- *     workblock rebuild;
+ *     workblock rebuild,
  *   - runs workblock builds and stamp generation in a `node:worker_threads`
  *     worker (mirroring the Python reference's worker-process design), so
  *     stamping never blocks the host's event loop. If workers are
@@ -121,7 +121,7 @@ const workblockCache = new WorkblockCache();
 
 /** @type {Worker | null} */
 let worker = null;
-/** Set once worker spawning has failed (e.g. unsupported runtime) — all
+/** Set once worker spawning has failed (for example unsupported runtime). All
  * further work then runs synchronously on the calling thread. */
 let workerBroken = false;
 /** @type {Map<number, { resolve: (v: any) => void, reject: (e: Error) => void }>} */
@@ -218,7 +218,7 @@ export const nodeStamper = {
   /**
    * Builds (or LRU-cache-recalls) the workblock for the material. The build
    * itself runs in the stamp worker when available, keeping the event loop
-   * free; cache hits cost nothing but a map lookup.
+   * free, and cache hits cost nothing but a map lookup.
    *
    * @param {Uint8Array} material
    * @param {number} [expandRounds]
@@ -271,8 +271,8 @@ export const nodeStamper = {
    * Accepts both the legacy positional `expandRounds` number and the
    * {@link GenerateStampOptions} object form (Python `Stamps.generate_stamp`
    * options: `expandRounds`, `size`, `signal`). An aborted signal resolves to
-   * `null`; it is checked before dispatch and, on the synchronous fallback
-   * path, per pool refill — a search already running in the worker cannot be
+   * `null`, and it is checked before dispatch and, on the synchronous fallback
+   * path, per pool refill, because a search already running in the worker cannot be
    * interrupted (an `AbortSignal` is not structured-clonable).
    *
    * @param {Uint8Array} messageId
@@ -308,7 +308,7 @@ export const nodeStamper = {
  * Installs {@link nodeStamper} as the active stamp engine in
  * `@reticulum/core` (replacing the WebCrypto default until
  * `setStamper(null)` is called). Purely opt-in: Node.js consumers choose to
- * call this; browsers and other runtimes are unaffected.
+ * call this, and browsers and other runtimes are unaffected.
  *
  * @returns {typeof nodeStamper} The installed engine.
  */
@@ -320,7 +320,7 @@ export function useNodeStamper() {
 /**
  * Releases the stamp engine's resources: terminates the stamp worker and
  * clears the workblock cache. The engine stays installed (calls continue to
- * work synchronously); call `setStamper(null)` (from
+ * work synchronously). Call `setStamper(null)` (from
  * `@reticulum/core/src/utils/stamper.js`) to switch back to the WebCrypto
  * default engine.
  *

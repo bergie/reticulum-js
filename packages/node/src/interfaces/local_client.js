@@ -2,15 +2,15 @@
  * @file local_client.js
  * @description Shared-instance local client interface.
  *
- * Connects a local Reticulum program to a running shared instance (daemon) —
- * either a Python `rnsd` or our own `LocalServerInterface` — over a fast
+ * Connects a local Reticulum program to a running shared instance (daemon),
+ * either a Python `rnsd` or our own `LocalServerInterface`, over a fast
  * loopback socket. Wire-compatible with the Python reference's
  * LocalClientInterface.
  *
  * The shared-instance socket carries standard HDLC-framed RNS packets (FLAG
- * `0x7E` / ESC `0x7D`), byte-for-byte identical to TCP/RNode interfaces — there
+ * `0x7E` / ESC `0x7D`), byte-for-byte identical to TCP/RNode interfaces, so there
  * is no special wire protocol, so this interface reuses the same framer streams
- * as `TCPClientInterface`. The daemon handles all inter-client forwarding; the
+ * as `TCPClientInterface`. The daemon handles all inter-client forwarding. The
  * client just sends and receives packets like any interface.
  *
  * Transport: TCP to `127.0.0.1:<port>` by default (the universal, portable
@@ -22,7 +22,7 @@
  * (parsing the Python `~/.reticulum/config` to resolve the loopback
  * host/port/socket). They live here rather than under `core/` so the Node.js
  * builtins they need (`node:fs`/`node:os`/`node:path`) stay out of the
- * browser-safe main entry — the discovery is meaningless without a local
+ * browser-safe main entry, since the discovery is meaningless without a local
  * socket to connect to anyway.
  */
 
@@ -49,8 +49,8 @@ import { LogLevel, log } from "@reticulum/core/src/utils/log.js";
  * `/etc/reticulum` (if present), then `~/.config/reticulum` (if present), then
  * `~/.reticulum` as the final fallback.
  *
- * Unlike the Python reference we do not create the directory if it is missing;
- * discovery callers treat a missing config file as "no shared instance
+ * Unlike the Python reference we do not create the directory if it is missing,
+ * and discovery callers treat a missing config file as "no shared instance
  * configured".
  * @param {string} [explicit] Optional explicit config directory path.
  * @returns {string}
@@ -72,7 +72,7 @@ export function resolveConfigDir(explicit) {
  * Coerces a configobj string value to a boolean, matching
  * `configobj.Section.as_bool`: `True/On/Yes/1` (case-insensitive) → `true`,
  * `False/Off/No/0` → `false`. Anything else throws (configobj raises
- * `ValueError`); we throw to surface malformed configs loudly.
+ * `ValueError`), and we throw to surface malformed configs loudly.
  * @param {string} value
  * @returns {boolean}
  */
@@ -98,7 +98,7 @@ export function asInt(value) {
  *
  * Section headers set the nesting depth by bracket count (`[a]` depth 1,
  * `[[b]]` depth 2 nested under the current depth-1 section). `key = value`
- * pairs populate the current section. Values are kept as strings; use the
+ * pairs populate the current section. Values are kept as strings, so use the
  * `as*` coercion helpers when consuming. Lines whose first non-whitespace
  * character is `#` or `;` are comments.
  * @param {string} text
@@ -163,7 +163,7 @@ export const DEFAULT_SHARED_INSTANCE_PORT = 37428;
 
 /**
  * The default AF_UNIX abstract-socket prefix used by the Python reference
- * (`\0rns/<instance_name>`). Linux-only; the leading NUL selects the abstract
+ * (`\0rns/<instance_name>`). Linux-only. The leading NUL selects the abstract
  * namespace.
  */
 export const AF_UNIX_PREFIX = "\0rns/";
@@ -193,7 +193,7 @@ export function supportsAbstractAfUnix() {
  * reference's shared-instance transport resolution.
  *
  * Defaults (`share_instance = Yes`, port `37428`) match the Python reference
- * constructor defaults; config values override them. On platforms without the
+ * constructor defaults, and config values override them. On platforms without the
  * abstract AF_UNIX namespace (macOS, Windows) the transport is always `tcp`
  * regardless of `shared_instance_type`, exactly as the Python reference forces
  * it.
@@ -254,7 +254,7 @@ const RECONNECT_WAIT_SECONDS = 8;
 
 /**
  * The HDLC flag byte (0x7E). A keepalive
- * frame is an *empty* HDLC frame — two flag bytes back to back, exactly what
+ * frame is an *empty* HDLC frame, two flag bytes back to back, exactly what
  * the Python reference writes for its shared-instance keepalives.
  */
 const HDLC_FLAG = 0x7e;
@@ -291,7 +291,7 @@ const PROBE_AFTER_MS = 5000;
  *   keepalive frames, in milliseconds. Defaults to 5000, matching the Python
  *   reference's keepalive cadence. `0` disables keepalives (an
  *   Android-hosted shared instance will then pause downstream traffic to this
- *   client whenever it has been silent for 12 seconds — see {@link
+ *   client whenever it has been silent for 12 seconds, see {@link
  *   LocalClientInterface#sendKeepalive}).
  * @property {number|null} [maxReconnectTries] - Attempt cap, or `null` for
  *   unlimited. Defaults to unlimited.
@@ -357,14 +357,14 @@ export class LocalClientInterface extends Interface {
   /**
    * Static async factory: discovers the local shared-instance endpoint (from
    * the Python `~/.reticulum/config` unless pinned by `options`), connects a
-   * {@link LocalClientInterface} to it, and returns the connected interface —
+   * {@link LocalClientInterface} to it, and returns the connected interface,
    * or `null` if `share_instance` is disabled in the config or the endpoint is
    * not currently reachable.
    *
    * Wire-compatible with the client half of the Python reference's
    * shared-instance startup. This is a factory only: it discovers
-   * and connects, but does **not** attach the interface to any transport —
-   * the caller wires it, e.g. `rns.addInterface(iface, true)`.
+   * and connects, but does **not** attach the interface to any transport.
+   * The caller wires it, for example `rns.addInterface(iface, true)`.
    *
    * On a first-dial failure the background reconnect loop is cancelled (via
    * `disconnect()`) so nothing leaks and the caller can cleanly fall back to
@@ -447,7 +447,7 @@ export class LocalClientInterface extends Interface {
 
   /**
    * `true` when this interface is the initiator that connected out to a shared
-   * instance (i.e. this program is *using* a daemon, not being one), matching
+   * instance (that is, this program is *using* a daemon, not being one), matching
    * the Python reference.
    * @type {boolean}
    */
@@ -456,7 +456,7 @@ export class LocalClientInterface extends Interface {
   /**
    * `true` when this interface was spawned by a {@link
    * import("./local_server.js").LocalServerInterface} to wrap an accepted
-   * connection (i.e. this program *is* the daemon). Set by the server.
+   * connection (that is, this program *is* the daemon). Set by the server.
    * @type {boolean}
    */
   isLocalClient = false;
@@ -488,7 +488,7 @@ export class LocalClientInterface extends Interface {
     /** @type {string|null} */
     this.ifacNetkey = options.passphrase || null;
     /**
-     * Nominal bitrate (1 Gbit/s), matching the Python reference — the
+     * Nominal bitrate (1 Gbit/s), matching the Python reference, since the
      * shared-instance Unix/TCP socket is a
      * very-high-bandwidth local hop.
      * @type {number}
@@ -531,15 +531,15 @@ export class LocalClientInterface extends Interface {
    * Sideband's daemon) treats every local client as a potentially-sleeping
    * Android app: after `CLIENT_SLEEP_PAUSE_TIMEOUT` (12 s) without inbound
    * traffic from the client, the daemon **silently drops all downstream
-   * packets** addressed to it (the reference daemon's client-sleep pause)
-   * — announces, path responses, link requests and
+   * packets** addressed to it (the reference daemon's client-sleep pause).
+   * Announces, path responses, link requests, and
    * messages all vanish while the client looks perfectly connected. Python
    * clients keep that window permanently refreshed with an empty HDLC frame
-   * every 5 s; we do the same. The frame is harmless to every receiver — the
+   * every 5 s, and we do the same. The frame is harmless to every receiver, since the
    * HDLC unframer yields a complete, empty frame and ignores it, and the
    * socket-level bytes are what refresh an Android daemon's pause timer.
    *
-   * No-op while offline or without a socket (e.g. mid-reconnect).
+   * No-op while offline or without a socket (for example mid-reconnect).
    * @returns {void}
    */
   sendKeepalive() {
@@ -601,8 +601,8 @@ export class LocalClientInterface extends Interface {
    *
    * For an initiator whose first dial fails with auto-reconnect enabled, the
    * promise rejects (so the caller knows) but the reconnect loop keeps retrying
-   * in the background — matching the Python reference `LocalClientInterface`
-   * behaviour.
+   * in the background, matching the Python reference `LocalClientInterface`
+   * behavior.
    * @returns {Promise<void>}
    */
   async connect() {
@@ -642,7 +642,7 @@ export class LocalClientInterface extends Interface {
    * Dials the shared instance (TCP or UDS, with the configured connect
    * timeout), applies keepalive tuning, sets up the RNS streams, and dispatches
    * `connected`. Used both for the initial connection and each reconnect.
-   * @returns {Promise<void>} Resolves once connected; rejects on failure.
+   * @returns {Promise<void>} Resolves once connected, and rejects on failure.
    * @protected
    */
   async _establishConnection() {

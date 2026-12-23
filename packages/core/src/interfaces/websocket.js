@@ -3,8 +3,8 @@
  * @description Reticulum interface transport over WebSocket (RFC 6455)
  *
  * A WebSocket is message-oriented, so the default (`raw`) framing sends each
- * RNS packet as one binary message in its raw wire format — no HDLC (0x7E)
- * byte-stuffing is applied. This matches the Python reference WebSocket
+ * RNS packet as one binary message in its raw wire format, with no HDLC (0x7E)
+ * byte-stuffing applied. This matches the Python reference WebSocket
  * client/server interfaces and the upstream `rns.js` client.
  *
  * For peers that speak KISS over WebSocket (some RNode firmware versions
@@ -39,15 +39,15 @@ const HEADER_MINSIZE = 19;
 
 /**
  * @typedef {Object} WebSocketClientInterfaceOptions
- * @property {string} [url] - Full WebSocket URL, e.g. `ws://host:port` or
- *   `wss://host/path`. Takes precedence over `host`/`port`.
+ * @property {string} [url] - Full WebSocket URL, for example `ws://host:port` or
+ *   `wss://host/path`. Takes precedence over `host` and `port`.
  * @property {string} [host] - Target host. Used to build `ws://host:port` (or
  *   `wss://` when `ssl` is set) when `url` is omitted.
  * @property {number} [port] - Target port. Used to build `ws://host:port` (or
  *   `wss://` when `ssl` is set) when `url` is omitted.
  * @property {boolean} [ssl] - Enable TLS so the dial URL uses the `wss://`
  *   scheme. Only consulted
- *   when `url` is omitted; an explicit `url` scheme always wins. Browsers in
+ *   when `url` is omitted, and an explicit `url` scheme always wins. Browsers in
  *   a secure context (HTTPS) cannot open `ws://`, so a browser app needs this
  *   to reach a TLS-terminating peer. Default `false`.
  * @property {WebSocket} [websocket] - An already-open WebSocket to adopt
@@ -56,12 +56,12 @@ const HEADER_MINSIZE = 19;
  * @property {number} [ifacSize] - Optional IFAC field size, if the remote peer
  *   signs packets with an interface authentication code.
  * @property {string} [networkName] - Shared IFAC network name
- *   (`ifac_netname`); both endpoints must match.
- * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`);
- *   both endpoints must match.
+ *   (`ifac_netname`), and both endpoints must match.
+ * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`),
+ *   and both endpoints must match.
  * @property {"raw"|"kiss"} [framing] - Wire framing. Defaults to `"raw"`
  *   (one RNS packet per binary message). Set to `"kiss"` for peers that
- *   speak KISS over WebSocket (e.g. some RNode firmware versions): each
+ *   speak KISS over WebSocket (for example some RNode firmware versions): each
  *   packet is wrapped as `FEND | CMD_DATA | escaped | FEND` per message.
  * @property {string} [name] - Interface name.
  * @property {boolean} [autoReconnect] - Reconnect after drops (initiator
@@ -77,12 +77,12 @@ const HEADER_MINSIZE = 19;
  * Reticulum interface that connects to a remote node over a WebSocket.
  *
  * Wraps a `WebSocket` into RNS streams. In `raw` framing each binary message
- * is one RNS packet; in `kiss` framing messages carry KISS-framed bytes that
+ * is one RNS packet. In `kiss` framing messages carry KISS-framed bytes that
  * are parsed by the streaming unframer (so split/coalesced frames still
  * parse). Outbound packets are serialized (and optionally KISS-framed) and
  * sent as individual binary messages. The underlying connection may either
  * be dialed via {@link WebSocketClientInterface.connect} or adopted from an
- * already-open socket (e.g. one accepted by a server).
+ * already-open socket (for example one accepted by a server).
  * @extends Interface
  */
 export class WebSocketClientInterface extends Interface {
@@ -194,7 +194,7 @@ export class WebSocketClientInterface extends Interface {
     /** @type {string|null} */
     this.ifacNetkey = options.passphrase || null;
     /**
-     * Nominal bitrate. JS-specific (no Python equivalent); WebSocket is
+     * Nominal bitrate. JS-specific (no Python equivalent). WebSocket is
      * TCP-backed so we assume the same 10 Mbit/s guess as
      * `TCPClientInterface.BITRATE_GUESS`.
      * @type {number}
@@ -269,7 +269,7 @@ export class WebSocketClientInterface extends Interface {
    * RNS streams, and dispatches `connected`.
    *
    * Used both for the initial connection and for each reconnect attempt.
-   * @returns {Promise<void>} Resolves once connected; rejects on failure.
+   * @returns {Promise<void>} Resolves once connected, and rejects on failure.
    * @protected
    */
   _establishConnection() {
@@ -348,7 +348,7 @@ export class WebSocketClientInterface extends Interface {
 
   /**
    * Bridges a `WebSocket` into RNS streams. In `raw` framing each binary
-   * message is one RNS packet; in `kiss` framing messages carry KISS-framed
+   * message is one RNS packet. In `kiss` framing messages carry KISS-framed
    * bytes that are parsed by the streaming unframer (so split/coalesced
    * frames still parse). Outbound packets are serialized (and optionally
    * KISS-framed) and sent as individual binary messages.

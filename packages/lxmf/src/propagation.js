@@ -2,7 +2,7 @@
  * @file propagation.js
  * @description LXMF propagation submit/sync container packing (§5.3).
  *
- * When a client submits messages to a propagation node — or peers sync — the
+ * When a client submits messages to a propagation node (or peers sync), the
  * payload sent over the link is the propagation-packed container (matching
  * the Python reference):
  *

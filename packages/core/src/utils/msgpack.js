@@ -8,7 +8,7 @@
  * Maximum nesting depth for decoded arrays/maps. msgpack payloads in this
  * protocol are small and shallow by design, so a hand-rolled recursive-descent
  * decoder must cap the recursion to avoid stack exhaustion on a tiny but
- * deeply-nested malicious payload (e.g. thousands of nested single-element
+ * deeply-nested malicious payload (for example thousands of nested single-element
  * fixarrays). 128 comfortably exceeds any legitimate structure.
  */
 const MAX_DEPTH = 128;
@@ -159,7 +159,7 @@ export class MicroMsgPack {
 
   /**
    * Encodes a BigInt as a big-endian 64-bit integer. Non-negative values use
-   * uint64 (0xcf); negative values use int64 (0xd3). Throws a RangeError when
+   * uint64 (0xcf), and negative values use int64 (0xd3). Throws a RangeError when
    * the magnitude does not fit in 64 bits, since MessagePack has no wider
    * integer type.
    * @param {bigint} value
@@ -498,8 +498,8 @@ export class MicroMsgPack {
 
   /**
    * Reads a big-endian unsigned 64-bit integer. Returns a JS Number when the
-   * value is exactly representable (≤ Number.MAX_SAFE_INTEGER); otherwise
-   * returns a BigInt so genuinely 64-bit values (e.g. packed HLC timestamps)
+   * value is exactly representable (at most `Number.MAX_SAFE_INTEGER`), and otherwise
+   * returns a BigInt so genuinely 64-bit values (for example packed HLC timestamps)
    * survive a round-trip without precision loss.
    * @param {{view: DataView, offset: number}} state
    * @returns {number|bigint}

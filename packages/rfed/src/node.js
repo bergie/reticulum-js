@@ -6,7 +6,7 @@
  * "heavy link for heavy use" (§2). Everything a device asks of it, and
  * everything it sends a device that is connected, travels on that link
  * (§3). A link's caller is the identity Reticulum's link identify proves
- * (§3.1); the link's Device Address is the caller's `lxmf.delivery` hash.
+ * (§3.1), and the link's Device Address is the caller's `lxmf.delivery` hash.
  *
  * Phase 1 of the port covers §2, §3 and §4: the link and its hello (§3.1,
  * §3.2), the request gating (§3.3), live delivery and its proof (§3.4),
@@ -14,7 +14,7 @@
  * (§4): subscribe, publish with a stamp made and kept under the derived id,
  * the Channel Fanout, and pulling. Later phases add Distros (§5), wakes
  * (§6), backup (§7), the LXMF propagation node (§8), node peer sync (§9)
- * and the transition (§11); where a later phase's rule is already visible
+ * and the transition (§11). Where a later phase's rule is already visible
  * here (the wake flag on a subscription, is_distro refusals, silent
  * registrations) the node refuses or leaves the work off in the way that
  * phase will fill in.
@@ -80,22 +80,22 @@ const accept = () => [true];
 /**
  * @typedef {Object} RFedNodeOptions
  * @property {import("@reticulum/core").Identity} identity - The node's
- *   identity; `rfed.link` is under it (§2).
+ *   identity, and `rfed.link` is under it (§2).
  * @property {any} rns - The Reticulum instance.
  * @property {Object} [config]
- * @property {string} [config.name] - The display name in the announce (§10;
+ * @property {string} [config.name] - The display name in the announce (§10,
  *   default "rfed").
- * @property {boolean} [config.announceAtStart] - Announce at start (§10;
+ * @property {boolean} [config.announceAtStart] - Announce at start (§10,
  *   default yes).
  * @property {number} [config.announceIntervalMinutes] - Announce cadence in
- *   minutes (§10: 360 — every 6 hours).
+ *   minutes (§10: 360, that is, every 6 hours).
  * @property {boolean} [config.backup] - Whether the node takes backup
- *   registrations (§10; default no in Phase 1 — a silent hello is refused
+ *   registrations (§10. The default is no in Phase 1, so a silent hello is refused
  *   `no_backup` until §7 lands).
  * @property {import("@reticulum/core/src/utils/stamper.js").StamperEngine} [config.stampEngine]
  *   Optional proof-of-work stamp engine to install process-wide (work doc
  *   #45), replacing the WebCrypto default for every stamp operation. A busy
- *   node wants the fast engine its platform ships (e.g. `nodeStamper`).
+ *   node wants the fast engine its platform ships (for example `nodeStamper`).
  * @property {number} [config.stampCost] - The default tier's cost of a post
  *   (§10: 0 asks no stamp until the operator sets one).
  * @property {number} [config.stampFlexibility] - The default tier's downward
@@ -110,10 +110,10 @@ const accept = () => [true];
  *   by the items' own bytes (§10 `limit_mb`, megabyte = 1,000,000).
  * @property {(deviceAddress: Uint8Array) => TierPolicy} [config.policyFor]
  *   Per-device tier policy lookup (§10). A runner overrides this to drive
- *   VIP tiers from config; the default gives the default tier to everyone.
+ *   VIP tiers from config, and the default gives the default tier to everyone.
  * @property {{ itemStore?: ItemStore, subscriptions?: SubscriptionTable, deferred?: DeferredQueue }} [stores]
  *   Pre-built stores to adopt instead of fresh in-memory ones. A runner
- *   passes stores loaded from disk so state survives restarts; the node then
+ *   passes stores loaded from disk so state survives restarts, and the node then
  *   owns and mutates them.
  */
 
@@ -121,8 +121,8 @@ const accept = () => [true];
  * A node of the RFed standard (version 3).
  *
  * After {@link start}, the node answers device requests on `rfed.link`,
- * stores posts, and fans them out to the devices subscribed — live over a
- * held link, otherwise into the queue (§4.3). Call {@link stop} to detach.
+ * stores posts, and fans them out to the devices subscribed, live over a
+ * held link and otherwise into the queue (§4.3). Call {@link stop} to detach.
  */
 export class RFedNode {
   /**
@@ -140,7 +140,7 @@ export class RFedNode {
     /** §2: whether the node takes backup registrations. Phase 1: no. */
     this.backup = config.backup ?? false;
 
-    /** @type {number} The cost the node announces (§2; the default tier's). */
+    /** @type {number} The cost the node announces (§2, the default tier's). */
     this.stampCost = config.stampCost ?? DEFAULT_STAMP_COST;
     /** @type {number} */
     this.stampFlexibility =
@@ -157,7 +157,7 @@ export class RFedNode {
     /**
      * Per-device tier policy (§10). The default tier's policy is built from
      * this node's own settings (its `stamp_cost` is the cost it announces,
-     * §10); a runner overrides this for the VIP tier.
+     * §10), and a runner overrides this for the VIP tier.
      *
      * @type {(deviceAddress: Uint8Array) => TierPolicy}
      */
@@ -322,7 +322,7 @@ export class RFedNode {
   }
 
   /**
-   * A link was accepted: register its session (§3.1 — the caller is not known
+   * A link was accepted: register its session (§3.1, since the caller is not known
    * until its identify is proven) and clean up when it closes.
    *
    * @param {import("@reticulum/core").Link} link
@@ -355,8 +355,8 @@ export class RFedNode {
   }
 
   /**
-   * The shared device-request gate (§3.1–3.3): no caller proven →
-   * `no_identity` at once; no hello answered → `no_hello`, except `/forget`.
+   * The shared device-request gate (§3.1 to §3.3): no caller proven →
+   * `no_identity` at once, and a missing hello answers `no_hello`, except `/forget`.
    *
    * @param {string} path
    * @param {any} data
@@ -420,7 +420,7 @@ export class RFedNode {
 
   /**
    * `/hello` (§3.2): records active/silent, makes this link the device's
-   * link, renews everything, queues what `since` covers (§7.2 — Phase 4),
+   * link, renews everything, queues what `since` covers (§7.2, Phase 4),
    * and answers.
    *
    * @param {any} data
@@ -610,7 +610,7 @@ export class RFedNode {
    *       push /channel/delivery; done when it answers [true]
    *   otherwise, or when the push is not confirmed:
    *       queue the post for the device under the channel
-   *       if its subscription has the wake flag: wake it (§6 — Phase 3)
+   *       if its subscription has the wake flag: wake it (§6, Phase 3)
    *
    * @param {Uint8Array} channelHash
    * @param {Uint8Array} post
@@ -637,7 +637,7 @@ export class RFedNode {
 
   /**
    * Pushes one post to a device holding its link (§3.4, §4.3). The device's
-   * `[true]` is the proof of delivery; anything else means the item was not
+   * `[true]` is the proof of delivery, and anything else means the item was not
    * delivered, and the node goes on as if the device held no link.
    *
    * @param {LinkSession} session
@@ -703,7 +703,7 @@ export class RFedNode {
    * `/channel/pull` (§4.4, §3.5): the caller's queued posts of that channel,
    * oldest first, one page. A page that holds anything is sent as a Resource
    * whatever its size, and the node takes those items off the queue when the
-   * Resource is proven; if it is not proven they stay queued, at the front.
+   * Resource is proven. If it is not proven they stay queued, at the front.
    * An empty page is an ordinary answer.
    *
    * @param {any} data - `bin(16)` channel.
@@ -768,7 +768,7 @@ export class RFedNode {
   }
 
   /**
-   * Periodic maintenance (§10) — a runner calls this hourly: expiry of
+   * Periodic maintenance (§10). A runner calls this hourly: expiry of
    * subscriptions (30 days after the last hello), queue entries (7 days),
    * stored items (30 days) and remembered ids (180 days).
    *

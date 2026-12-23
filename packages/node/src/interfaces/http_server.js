@@ -10,10 +10,10 @@ import { LogLevel, log } from "@reticulum/core/src/utils/log.js";
 
 /**
  * @file http_server.js
- * @description HTTP POST exchange server (Node.js) — a drop-in replacement for
+ * @description HTTP POST exchange server (Node.js), a drop-in replacement for
  *   the third-party Reticulum-post PHP router.
  *
- * This module is Node-only (`node:http` + `node:crypto`); it is kept separate
+ * This module is Node-only (`node:http` and `node:crypto`), and it is kept separate
  * from `http.js` so the {@link HttpPostClientInterface} stays platform-neutral
  * and importable in non-Node runtimes.
  *
@@ -31,7 +31,7 @@ import { LogLevel, log } from "@reticulum/core/src/utils/log.js";
  * @property {string} sessionToken - Opaque token minted by the server.
  * @property {string} [name] - Interface name (defaults from interfaceId).
  * @property {number} [ifacSize] - Optional IFAC field size (reserved for the
- *   future IFAC name + passphrase enhancement; not yet applied).
+ *   future IFAC name and passphrase enhancement, not yet applied).
  * @property {string} [networkName] - Shared IFAC network name (`ifac_netname`).
  * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`).
  */
@@ -42,9 +42,9 @@ import { LogLevel, log } from "@reticulum/core/src/utils/log.js";
  * Spawned by {@link HttpPostServerInterface} for each registered remote client.
  * Its `readable` is fed from `/exchange` POST bodies (packets the remote client
  * uploaded) and its `writable` collects packets the local Transport routes
- * toward this peer; those are drained into the next `/exchange` response.
+ * toward this peer. Those are drained into the next `/exchange` response.
  *
- * This is an internal class — it is not registered in the interface registry.
+ * This is an internal class, so it is not registered in the interface registry.
  * @extends Interface
  */
 export class HttpPostPeerInterface extends Interface {
@@ -108,7 +108,7 @@ export class HttpPostPeerInterface extends Interface {
 
   /**
    * Sets up the inbound/outbound streams and marks the peer online. There is
-   * no network to dial — the peer is driven by the server's `/exchange`
+   * no network to dial. The peer is driven by the server's `/exchange`
    * handler.
    * @returns {Promise<void>}
    */
@@ -201,7 +201,7 @@ export class HttpPostPeerInterface extends Interface {
     return { packets: drained.map((b) => bytesToBase64(b)), batchId };
   }
 
-  /** Updates the last-seen timestamp; called on every `/exchange`. */
+  /** Updates the last-seen timestamp, and it is called on every `/exchange`. */
   touch() {
     this.lastSeen = Date.now();
   }
@@ -264,7 +264,7 @@ export class HttpPostPeerInterface extends Interface {
  * @property {number} [requestTimeoutMs=30000] - Node HTTP `requestTimeout`.
  *   Defends against slowloris-style connection exhaustion.
  * @property {number} [headersTimeoutMs=30000] - Node HTTP `headersTimeout`
- *   (must be <= `requestTimeoutMs`; clamped if not).
+ *   (at most `requestTimeoutMs`, and clamped if not).
  * @property {number} [ifacSize=0] - Optional IFAC field size (reserved).
  * @property {string} [networkName] - Shared IFAC network name (`ifac_netname`).
  * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`).
@@ -377,7 +377,7 @@ export class HttpPostServerInterface extends Interface {
     this.ifacNetkey = options.passphrase || null;
     /**
      * Nominal bitrate, inherited by spawned peer interfaces. JS-specific (no
-     * Python equivalent); HTTP exchange is request/response with base64/JSON
+     * Python equivalent). HTTP exchange is request/response with base64 and JSON
      * framing, so we assume a conservative 1 Mbit/s matching the client
      * default.
      * @type {number}
@@ -695,7 +695,7 @@ export class HttpPostServerInterface extends Interface {
 
   /**
    * Constant-time comparison of two opaque session tokens. The tokens are
-   * server-minted and fixed-length, so the length check leaks nothing; the
+   * server-minted and fixed-length, so the length check leaks nothing. The
    * byte-wise compare uses crypto.timingSafeEqual to avoid a timing oracle on
    * the token value.
    * @param {string} expected

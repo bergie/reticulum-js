@@ -4,16 +4,16 @@
  *
  * WebRTC gives two peers a direct, NAT-traversing, DTLS-encrypted data channel
  * with ≥64 KiB message sizes (`RTCDataChannel.maxMessageSize` ≥ 65536 on all
- * modern browsers and werift) — far above Reticulum's 500-byte MTU. This
+ * modern browsers and werift), far above Reticulum's 500-byte MTU. This
  * interface is the "transport upgrade" half of work doc #19: once a signaling
  * orchestrator (a future `src/webrtc/signaling.js`) has exchanged SDP over a
- * Reticulum Link+Resource and opened an `RTCDataChannel`, that channel is
+ * Reticulum Link and Resource exchanges and opened an `RTCDataChannel`, that channel is
  * wrapped by this interface and registered with
  * {@link import("../transport/transport.js").TransportCore#addInterface}.
  *
  * Like the {@link WebSocketClientInterface} in raw framing, an
  * `RTCDataChannel` is message-oriented, so each binary message carries exactly
- * one RNS packet in its raw wire format — no HDLC (0x7E) byte-stuffing.
+ * one RNS packet in its raw wire format, with no HDLC (0x7E) byte-stuffing.
  *
  * The interface is written against the duck-typed `RTCDataChannel` shape
  * (`.send()`, `.binaryType`, `.readyState`, and `message`/`open`/`close`/
@@ -30,7 +30,7 @@ import { Interface } from "./base.js";
 /**
  * Minimum RNS header size in bytes (`RNS.Reticulum.HEADER_MINSIZE`):
  * `2 + 1 + 16` = 19, the 16 being `Identity.TRUNCATED_HASH_LENGTH`. A
- * defensive floor applied before handing a frame to the transport; anything
+ * defensive floor applied before handing a frame to the transport. Anything
  * this small or smaller is silently dropped.
  */
 const HEADER_MINSIZE = 19;
@@ -47,8 +47,8 @@ const STATE_OPEN = "open";
  * packet, so this is a real per-message ceiling. 65536 is the WebRTC spec's
  * minimum `maxMessageSize` every modern endpoint (browser or werift, the
  * `@reticulum/webrtc-node` backend) guarantees, so it is a safe cross-impl
- * floor that is still far above the protocol MTU (500) — reported as a fixed
- * MTU (no Python reference equivalent; JS-specific transport).
+ * floor that is still far above the protocol MTU (500), reported as a fixed
+ * MTU (no Python reference equivalent, a JS-specific transport).
  * @type {number}
  */
 export const WEBRTC_HW_MTU = 65536;
@@ -56,7 +56,7 @@ export const WEBRTC_HW_MTU = 65536;
 /**
  * @typedef {Object} WebRTCInterfaceOptions
  * @property {RTCDataChannel} channel - An already-created `RTCDataChannel`
- *   (from an `RTCPeerConnection`). It may still be `"connecting"`; `connect()`
+ *   (from an `RTCPeerConnection`). It may still be `"connecting"`, and `connect()`
  *   resolves once it reaches `"open"`.
  * @property {RTCPeerConnection} [peerConnection] - The owning peer
  *   connection, closed alongside the channel on `disconnect()`. Keeping it
@@ -66,7 +66,7 @@ export const WEBRTC_HW_MTU = 65536;
  *   50000000 (~50 Mbit/s, matching the work doc's high-bandwidth assumption).
  * @property {string} [name] - Interface name.
  * @property {number} [ifacSize] - Optional IFAC field size. The channel is
- *   already DTLS-encrypted end-to-end, so IFAC is rarely needed; reserved for
+ *   already DTLS-encrypted end-to-end, so IFAC is rarely needed. Reserved for
  * @property {string} [networkName] - Shared IFAC network name (`ifac_netname`).
  * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`).
  *   parity with other interfaces.
@@ -76,9 +76,9 @@ export const WEBRTC_HW_MTU = 65536;
  * Reticulum interface bridging an open WebRTC `RTCDataChannel`.
  *
  * Each inbound binary message is parsed into a {@link Packet} and dispatched
- * as a `"packet"` event; each outbound {@link Packet} is serialized and sent
- * as one binary message. The channel is **not** a reconnecting dialer —
- * re-establishing WebRTC requires re-running signaling, so a channel close is
+ * as a `"packet"` event, and each outbound {@link Packet} is serialized and sent
+ * as one binary message. The channel is **not** a reconnecting dialer.
+ * Re-establishing WebRTC requires re-running signaling, so a channel close is
  * terminal (the orchestrator may build a fresh interface on a new channel).
  *
  * @extends Interface
@@ -89,8 +89,8 @@ export class WebRTCInterface extends Interface {
    * {@link WebRTCInterface} constructor.
    *
    * WebRTC interfaces are created **programmatically** by the signaling
-   * orchestrator once a data channel is open — they are not instantiated from
-   * static node config — so the schema is informational only.
+   * orchestrator once a data channel is open (they are not instantiated from
+   * static node config), so the schema is informational only.
    * @returns {Record<string, any>} A JSON Schema object.
    */
   static getConfigurationSchema() {
@@ -143,13 +143,13 @@ export class WebRTCInterface extends Interface {
     this.ifacNetkey = options.passphrase || null;
     /**
      * Nominal bitrate in bits/s. Matches the work doc's ~50 Mbit/s
-     * high-bandwidth assumption; the channel is a direct peer link.
+     * high-bandwidth assumption, since the channel is a direct peer link.
      * @type {number}
      */
     this.bitrate = options.bitrate ?? 50000000;
     /**
      * Fixed hardware MTU ({@linkcode WEBRTC_HW_MTU}): one unchunked
-     * `RTCDataChannel` message per packet, so no autoconfiguration — feeds
+     * `RTCDataChannel` message per packet, so no autoconfiguration is needed, and it feeds
      * link MTU discovery directly.
      * @type {number}
      */
@@ -240,7 +240,7 @@ export class WebRTCInterface extends Interface {
 
   /**
    * Bridges the `RTCDataChannel` into RNS streams. Each inbound binary message
-   * is one RNS packet (raw framing); each outbound packet is serialized and
+   * is one RNS packet (raw framing), and each outbound packet is serialized and
    * sent as one binary message.
    * @private
    */
@@ -351,8 +351,8 @@ export class WebRTCInterface extends Interface {
   }
 
   /**
-   * Reads packets from the inbound stream and dispatches them; on stream end
-   * treats it as a connection loss (terminal, since WebRTC doesn't reconnect).
+   * Reads packets from the inbound stream and dispatches them, and on stream end
+   * treats it as a connection loss (terminal, since WebRTC does not reconnect).
    * @private
    */
   async _startInboundLoop() {

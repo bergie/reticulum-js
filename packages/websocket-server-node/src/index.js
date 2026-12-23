@@ -2,8 +2,8 @@
  * @module @reticulum/websocket-server-node
  * @description Node.js WebSocket **server** interface for `@reticulum/core`.
  *
- * The browser-safe core (`@reticulum/core`) ships only the `WebSocketClientInterface`
- * — a server needs a WebSocket server, which browsers cannot run and Node does
+ * The browser-safe core (`@reticulum/core`) ships only the `WebSocketClientInterface`.
+ * A server needs a WebSocket server, which browsers cannot run and Node does
  * not ship natively. This companion listens for inbound WebSocket connections
  * and spawns a `WebSocketClientInterface` per accepted connection (adopting the
  * socket), mirroring `TCPServerInterface`. Backed by
@@ -52,7 +52,7 @@ import { WebSocketServer } from "ws";
  * Each accepted connection spawns a {@link WebSocketClientInterface} (adopting
  * the accepted socket), announced via a `connection` event so the transport can
  * register it. Like `TCPServerInterface`, the server itself never carries
- * packets — its `readable`/`writable` accessors throw.
+ * packets. Its `readable` and `writable` accessors throw.
  * @extends Interface
  */
 export class WebSocketServerInterface extends Interface {
@@ -157,7 +157,7 @@ export class WebSocketServerInterface extends Interface {
     }
     /**
      * Nominal bitrate, inherited by spawned client interfaces. JS-specific
-     * (no Python equivalent); matches the WebSocket client's TCP-backed guess.
+     * (no Python equivalent), and it matches the WebSocket client's TCP-backed guess.
      * @type {number}
      */
     this.bitrate = 10000000;

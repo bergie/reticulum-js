@@ -3,16 +3,16 @@
  * @description The v3 item store: channel posts (and later Distro messages)
  *   under their derived ids, with their stamps (RFed §4.2, §5.3, §10).
  *
- * A v3 node stores every item under an id made from the item itself —
- * `id = first 16 bytes of SHA-256(channel(16) | post)` for a post (§4.2) —
- * so one stamp pays for one post however often it is handed over, and any
+ * A v3 node stores every item under an id made from the item itself,
+ * `id = first 16 bytes of SHA-256(channel(16) | post)` for a post (§4.2), so one stamp pays
+ * for one post however often it is handed over, and any
  * node that holds the item remembers it (§10: "the id of a post the node has
  * stored, 180 days after the item arrived"). The stamp stays with the item
  * and is checked again by every node it reaches (§9.3).
  *
  * Capacity eviction mirrors §10: when the store is full the oldest items are
- * dropped to make room; if that is not enough the new item is refused
- * (`failed`). Bytes are counted by the items' own sizes; a megabyte is
+ * dropped to make room. If that is not enough the new item is refused
+ * (`failed`). Bytes are counted by the items' own sizes, and a megabyte is
  * 1,000,000 bytes, as LXMF counts its own. The ids a node remembers sit
  * outside the limit. Items live 30 days.
  */
@@ -28,7 +28,7 @@ import { HASH_LENGTH, ID_MEMORY_SECS, ITEM_TTL_SECS } from "./constants.js";
  * @property {Uint8Array} id - 16-byte item id.
  * @property {Uint8Array} item - The post (or Distro message) bytes.
  * @property {Uint8Array|null} stamp - The item's stamp (32 bytes), or null.
- * @property {number} stampValue - What the stamp is worth (§9.2); 0 when none.
+ * @property {number} stampValue - What the stamp is worth (§9.2), and it is 0 when none.
  * @property {number} received - Unix seconds of arrival at this node.
  * @property {number} size - Byte length of `item`.
  */
@@ -77,7 +77,7 @@ export class ItemStore {
   }
 
   /**
-   * Computes an item's id: the first 16 bytes of SHA-256(channel | item) —
+   * Computes an item's id: the first 16 bytes of SHA-256(channel | item),
    * the same at every node (§4.2, §5.3, §5.5).
    *
    * @param {Uint8Array} channelHash - 16-byte channel hash or Distro Address.
@@ -109,7 +109,7 @@ export class ItemStore {
 
   /**
    * Stores a channel post with its stamp, unless the id is remembered.
-   * Capacity eviction drops oldest items to make room; when that is not
+   * Capacity eviction drops oldest items to make room. When that is not
    * enough the post is refused (`failed`, §10).
    *
    * @param {Uint8Array} channelHash - 16-byte channel hash.

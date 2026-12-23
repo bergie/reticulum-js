@@ -4,7 +4,7 @@
  * reference rngit client and node implementations.
  *
  * Requests and responses are msgpack values sent over an identified Reticulum
- * Link. Map keys shared by every operation are small integers; rngit nodes
+ * Link. Map keys shared by every operation are small integers, and rngit nodes
  * require this exact shape (`{IDX_REPOSITORY: "group/repo", …}`).
  */
 
@@ -90,7 +90,7 @@ export function parseStatusResponse(response) {
  *
  * @param {Uint8Array} response
  * @returns {{ head: string|null, refs: Map<string, string> }}
- *   `refs` maps full ref names (e.g. `refs/heads/main`) to SHAs.
+ *   `refs` maps full ref names (for example `refs/heads/main`) to SHAs.
  */
 export function parseListResponse(response) {
   const { status, message } = parseStatusResponse(response);

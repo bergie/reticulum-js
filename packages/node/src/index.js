@@ -1,12 +1,12 @@
 /**
  * @file index.js
- * @description @reticulum/node — Node.js-only Reticulum interfaces and the
+ * @description @reticulum/node: Node.js-only Reticulum interfaces and the
  *   interface registry, as a companion to the zero-dependency, browser-safe
  *   `@reticulum/core` core.
  *
  * These interfaces use Node.js built-in modules (`node:net`, `node:dgram`,
- * `node:http`, `node:crypto`, …) and so live outside the browser-safe core.
- * Import the interface you need directly, e.g.:
+ * `node:http`, `node:crypto`, and more) and so live outside the browser-safe core.
+ * Import the interface you need directly, for example:
  *
  *   import { TCPClientInterface, getInterface } from "@reticulum/node";
  *

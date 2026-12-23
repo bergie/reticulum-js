@@ -1,21 +1,21 @@
 /**
  * @file udp.js
- * @description UDPInterface — IPv4 broadcast-bus transport (Node.js),
+ * @description UDPInterface: IPv4 broadcast-bus transport (Node.js),
  *   wire-compatible with the Python reference UDPInterface.
  *
  * A single interface that both **receives** (a UDP socket bound to
  * `(listenIp, listenPort)`) and **forwards** (sends raw datagrams to
  * `(forwardIp, forwardPort)`, typically a subnet broadcast address). One raw
- * RNS packet per datagram, **no KISS/HDLC framing** — like the
- * {@link AutoInterfacePeer} data path, so this module serializes/deserializes
+ * RNS packet per datagram, **no KISS or HDLC framing**, like the
+ * {@link AutoInterfacePeer} data path, so this module serializes and deserializes
  * `Packet` objects directly and bypasses `framer.js`.
  *
  * Every node on the same L2 segment that binds the same port hears every
  * datagram, giving a shared bus without any per-peer spawning (contrast
  * {@link AutoInterface}, which discovers peers individually over IPv6
- * multicast). `port` is shorthand for both `listenPort` and `forwardPort`;
- * `device` (e.g. `eth0`) resolves the IPv4 broadcast address via
- * {@link getBroadcastForInterface} for both halves when they aren't given
+ * multicast). `port` is shorthand for both `listenPort` and `forwardPort`, and
+ * `device` (for example `eth0`) resolves the IPv4 broadcast address via
+ * {@link getBroadcastForInterface} for both halves when they are not given
  * explicitly.
  */
 
@@ -35,7 +35,7 @@ const BITRATE_GUESS = 10 * 1000 * 1000;
 /**
  * Hardware MTU (1064), matching the Python reference. The
  * current JS transport does not yet read it (matching the Python reference,
- * whose own MTU-optimization knobs are recent); it is kept
+ * whose own MTU-optimization knobs are recent), and it is kept
  * here for parity and to document the medium's maximum packet size.
  */
 const HW_MTU = 1064;
@@ -43,19 +43,19 @@ const HW_MTU = 1064;
 /**
  * @typedef {Object} UDPInterfaceOptions
  * @property {string} [name] - Human-readable interface name.
- * @property {string} [device] - Network device name (e.g. `eth0`). When set,
+ * @property {string} [device] - Network device name (for example `eth0`). When set,
  *   the IPv4 broadcast address for that device is used as the default for both
  *   `listenIp` and `forwardIp`.
  * @property {number} [port] - Shorthand port. When set, seeds `listenPort` and
- *   `forwardPort` if those aren't given explicitly.
+ *   `forwardPort` if those are not given explicitly.
  * @property {string} [listenIp] - Address to bind the receiving socket to. May
  *   be a subnet broadcast address (resolved from `device`) or `0.0.0.0`.
  * @property {number} [listenPort] - Port to bind the receiving socket to.
  * @property {string} [forwardIp] - Destination address for outbound datagrams,
  *   typically a subnet broadcast address.
  * @property {number} [forwardPort] - Destination port for outbound datagrams.
- * @property {number} [ifacSize] - IFAC size in bytes (0 disables; v1 runs with
- *   IFAC disabled, matching the common case).
+ * @property {number} [ifacSize] - IFAC size in bytes (0 disables IFAC, and v1 runs without it,
+ *   matching the common case).
  * @property {string} [networkName] - Shared IFAC network name (`ifac_netname`).
  * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`).
  * @property {number} [configuredBitrate] - Override the default bitrate guess.
@@ -72,7 +72,7 @@ const HW_MTU = 1064;
  *
  * An instance may be receive-only (only `listenIp`/`listenPort`), forward-only
  * (only `forwardIp`/`forwardPort`), or both (the common broadcast case).
- * `writable` is `null` when not forwarding, so the transport simply won't
+ * `writable` is `null` when not forwarding, so the transport simply will not
  * transmit out of a receive-only instance.
  * @extends Interface
  */
@@ -249,8 +249,8 @@ export class UDPInterface extends Interface {
    * forwarding), wires the inbound/outbound streams, marks the interface
    * online, and dispatches `"connected"`.
    *
-   * A forward-only interface (no `listenIp`/`listenPort`) has a `null`
-   * `readable`; a receive-only interface (no `forwardIp`/`forwardPort`) has a
+   * A forward-only interface (no `listenIp` or `listenPort`) has a `null`
+   * `readable`, and a receive-only interface (no `forwardIp` or `forwardPort`) has a
    * `null` `writable`. Both halves bound when both are configured.
    * @returns {Promise<void>}
    */
@@ -329,7 +329,7 @@ export class UDPInterface extends Interface {
 
   /**
    * Deserializes an inbound datagram and enqueues it for the inbound loop
-   * (raw bytes, no unframing, matching the Python reference); the byte
+   * (raw bytes, no unframing, matching the Python reference), and the byte
    * counting and `"packet"` dispatch happen in the inbound loop via
    * {@link Interface._dispatchPacket}.
    * @param {Uint8Array} data
@@ -367,7 +367,7 @@ export class UDPInterface extends Interface {
   /**
    * Serializes an outbound packet and sends it to the forward destination
    * (raw bytes, one datagram, broadcast socket, matching the Python
-   * reference); byte counting happens in {@link Interface._recordOutbound}.
+   * reference), and byte counting happens in {@link Interface._recordOutbound}.
    * @param {Packet} packet
    * @private
    */
@@ -394,7 +394,7 @@ export class UDPInterface extends Interface {
 
   /**
    * Reads packets from the inbound stream and dispatches them as `"packet"`
-   * events. Ends when the stream closes (i.e. on disconnect).
+   * events. Ends when the stream closes (that is, on disconnect).
    * @returns {Promise<void>}
    * @private
    */

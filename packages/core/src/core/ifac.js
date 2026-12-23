@@ -6,17 +6,17 @@
  * IFAC authenticates and lightly obfuscates every packet on an interface that
  * shares an out-of-band secret (a network name and/or passphrase). Both
  * endpoints derive the same {@link deriveIfac IFAC identity} from those shared
- * secrets; the sender signs each packet (the last `ifacSize` bytes of the
+ * secrets. The sender signs each packet (the last `ifacSize` bytes of the
  * Ed25519 signature is the IFAC), sets the header's `ifac_flag`, inserts the
  * IFAC between byte 2 and the addresses, and XOR-masks the rest with an
  * HKDF keystream. The receiver reverses it and silently drops packets that
  * fail verification.
  *
- * These functions operate on **raw wire bytes** — they are deliberately
+ * These functions operate on **raw wire bytes**. They are deliberately
  * decoupled from {@link import("../core/packet.js").Packet} so the transport
  * layer can call them immediately before framing (transmit) and immediately
  * after unframing (inbound), matching upstream where the transport's
- * transmit/inbound run on already-serialised bytes.
+ * transmit/inbound run on already-serialized bytes.
  */
 
 /* @ts-self-types="../../types/src/core/ifac.d.ts" */
@@ -45,7 +45,7 @@ export const IFAC_SALT = new Uint8Array([
  * @typedef {Object} IfacMaterial
  * @property {Uint8Array} ifacKey - 64-byte HKDF-derived IFAC key.
  * @property {import("./identity.js").Identity} ifacIdentity - Identity loaded
- *   from {@link ifacKey} via {@link Identity.fromPrivateKey}; only its Ed25519
+ *   from {@link ifacKey} via {@link Identity.fromPrivateKey}, and only its Ed25519
  *   signing ability is used.
  * @property {Uint8Array} ifacSignature - 64-byte Ed25519 signature of
  *   `fullHash(ifacKey)`, published in the discovery announce so peers can
@@ -105,9 +105,9 @@ export async function deriveIfac(netname, netkey) {
  * Seals a raw (un-IFACed) packet for an authenticated interface
  * (the transport transmit hook's IFAC step).
  *
- * The input **must** be an unsealed packet — i.e. header byte 0 has the
+ * The input **must** be an unsealed packet. That is, header byte 0 has the
  * `ifac_flag` (bit 7) clear, which is the normal state of a freshly
- * serialised packet. The output has the flag set, the `ifacSize`-byte IFAC
+ * serialized packet. The output has the flag set, the `ifacSize`-byte IFAC
  * inserted between the hops byte and the addresses, and every non-IFAC byte
  * XOR-masked with an HKDF keystream derived from the IFAC itself.
  * @param {Uint8Array} raw Unsealed wire bytes (header bit 7 clear).

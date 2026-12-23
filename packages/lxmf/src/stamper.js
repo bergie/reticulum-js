@@ -5,7 +5,7 @@
  *
  *   The generic stamp primitives (workblock expansion, value search,
  *   validation, generation) live in `@reticulum/core`'s
- *   `utils/stamper.js` — they are shared with rfed and interface discovery —
+ *   `utils/stamper.js` (they are shared with rfed and interface discovery),
  *   and are re-exported here so the `LXStamper` namespace keeps its
  *   historical shape. What stays in this module are the validators that
  *   understand LXMF wire formats: propagation-node peering keys and
@@ -58,7 +58,7 @@ export async function validatePeeringKey(peeringId, peeringKey, targetCost) {
  * with the derived `transient_id` and validated stamp value.
  *
  * @typedef {Object} ValidatedPnStamp
- * @property {Uint8Array} transientId SHA-256(lxmfData) — the store/dedup key.
+ * @property {Uint8Array} transientId SHA-256(lxmfData), the store and dedup key.
  * @property {Uint8Array} lxmfData Base `dest_hash || E(...)` (stamp stripped).
  * @property {Uint8Array} stampData The trailing 32-byte stamp.
  * @property {number} stampValue Leading-zero-bit value of the stamp.
@@ -66,7 +66,7 @@ export async function validatePeeringKey(peeringId, peeringKey, targetCost) {
 
 /**
  * Validates a single propagation-node stamp from a received propagation blob
- * (`LXStamper.validate_pn_stamp`). The blob is `lxmf_data || stamp`; the
+ * (`LXStamper.validate_pn_stamp`). The blob is `lxmf_data || stamp`, and the
  * trailing {@link STAMP_SIZE} bytes are the stamp and `transient_id` is
  * SHA-256 over the base `lxmf_data` (so it is stable across stamp changes).
  *

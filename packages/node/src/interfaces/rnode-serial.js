@@ -2,26 +2,26 @@
  * @file rnode-serial.js
  * @description Node.js serial backend for the RNode interface.
  *
- * Opens a USB/Bluetooth-serial RNode (e.g. `/dev/ttyUSB0`,
+ * Opens a USB or Bluetooth-serial RNode (for example `/dev/ttyUSB0`,
  * `/dev/cu.SLAB_USBtoUART`) with **no external dependencies**, in three steps:
  *
- * 1. `open(O_RDWR | O_NONBLOCK)` — a *non-blocking* open. A blocking open
+ * 1. `open(O_RDWR | O_NONBLOCK)`: a *non-blocking* open. A blocking open
  *   hangs in uninterruptible sleep on real RNode hardware, because the kernel
  *   waits for carrier detect (the line discipline lacks `CLOCAL` until we set
  *   it, and `open()` blocks before termios is applied). Non-blocking open
  *   returns at once.
  * 2. `stty <baud> raw -echo clocal`, run against the already-open fd (passed as
  *   the child's stdin via `stdio`). Because `stty` operates on fd 0 it does
- *   **not** re-open the device, so there is no carrier wait — and there is no
- *   macOS `-f` vs Linux `-F` flag difference to paper over.
+ *   **not** re-open the device, so there is no carrier wait, and there is no
+ *   macOS `-f` versus Linux `-F` flag difference to paper over.
  * 3. Poll the non-blocking fd with `readSync` (treating `EAGAIN` as "no data")
  *   and write with `writeSync` (retrying `EAGAIN`). Node has no built-in
  *   `termios`/`fcntl`, so it cannot flip the fd back to blocking mode for
- *   `createReadStream`; polling is the zero-dependency way to drive a
+ *   `createReadStream`, so polling is the zero-dependency way to drive a
  *   non-blocking tty.
  *
  * POSIX-only (Linux/macOS). Windows needs WSL2 or the third-party `serialport`
- * package; see work doc #6.
+ * package, see work doc #6.
  */
 
 /* @ts-self-types="../../../node/types/src/interfaces/rnode-serial.d.ts" */
@@ -32,7 +32,7 @@ import { RNodeInterface } from "@reticulum/core/src/interfaces/rnode.js";
 import { LogLevel, log } from "@reticulum/core/src/utils/log.js";
 
 /**
- * Read-poll interval in milliseconds. LoRa is low-bandwidth; a 20 ms poll is
+ * Read-poll interval in milliseconds. LoRa is low-bandwidth, so a 20 ms poll is
  * responsive without burning CPU. Each tick drains everything available, so
  * bursty arrivals are handled in one pass.
  */
@@ -167,7 +167,7 @@ export class RNodeSerialInterface extends RNodeInterface {
   /**
    * Polls the non-blocking fd every {@link POLL_INTERVAL_MS}, draining all
    * available bytes into the readable stream's controller. `EAGAIN` means "no
-   * data right now" and is silently retried; any other read error ends the
+   * data right now" and is silently retried, and any other read error ends the
    * stream.
    * @private
    */
@@ -250,7 +250,7 @@ export class RNodeSerialInterface extends RNodeInterface {
   }
 
   /**
-   * Stops polling and closes the fd (swallowing errors — best-effort teardown).
+   * Stops polling and closes the fd (swallowing errors, for a best-effort teardown).
    * @returns {void}
    * @private
    */

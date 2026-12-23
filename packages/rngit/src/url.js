@@ -85,7 +85,7 @@ export function stringifyRemoteUrl(url) {
 /**
  * Maps an `rns://` URL onto the placeholder `http://` URL that stock
  * isomorphic-git accepts (`GitRemoteManager` rejects unknown schemes). The
- * transport parses the path segments back out; the original URL stays
+ * transport parses the path segments back out, and the original URL stays
  * recorded verbatim in `.git/config`.
  *
  * @param {string} url
@@ -99,8 +99,8 @@ export function toPlaceholderHttpUrl(url) {
 /**
  * Inverse of {@link toPlaceholderHttpUrl}: extracts the rngit remote parts
  * from a placeholder URL seen by the transport. Request URLs carry an
- * appended endpoint (`/info/refs`, `/git-upload-pack`, …) after the remote
- * segments; anything before it is the remote. Returns `null` for URLs the
+ * appended endpoint (`/info/refs`, `/git-upload-pack`, and more) after the remote
+ * segments, and anything before it is the remote. Returns `null` for URLs the
  * transport did not generate.
  *
  * @param {string} url

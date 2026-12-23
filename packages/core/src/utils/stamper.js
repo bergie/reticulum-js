@@ -9,10 +9,10 @@
  *   32-byte value is searched such that SHA256(workblock || stamp) starts
  *   with `target_cost` leading zero bits.
  *
- *   These primitives are LXMF-agnostic — the same machinery backs LXMF
+ *   These primitives are LXMF-agnostic. The same machinery backs LXMF
  *   message stamps (work doc #35: `@reticulum/lxmf`), rfed channel stamps
  *   (`@reticulum/rfed`), and interface-discovery announces at their own
- *   expansion-round counts — which is why they live in core. The
+ *   expansion-round counts, which is why they live in core. The
  *   LXMF-specific validators (peering keys, propagation-node stamps) live in
  *   `@reticulum/lxmf`'s `stamper.js`, which re-exports these primitives under
  *   the `LXStamper` namespace for API continuity.
@@ -21,8 +21,8 @@
  *   (`RNS/Stamps.py`, see {@link module:utils/stamps.js}): destination
  *   announces, path requests and interface discovery validate against the
  *   fractional 8.8 fixed-point target grid ({@link targetFromCost}). At
- *   whole-number costs that target is exactly `2^(256 - cost)` — the LXMF
- *   leading-zero-bit boundary — so a single generation entry point serves
+ *   whole-number costs that target is exactly `2^(256 - cost)`, the LXMF
+ *   leading-zero-bit boundary, so a single generation entry point serves
  *   both stamp families: the installed engine mines off the calling thread
  *   (worker thread, WASM midstate or yield-sliced loop depending on the
  *   platform package), while `utils/stamps.js` keeps the single-core
@@ -37,10 +37,10 @@
  *   ## Pluggable engines (work doc #45)
  *
  *   The default engine is pure WebCrypto (WinterTC minimum common API only),
- *   so it runs everywhere — browsers included. On runtimes where WebCrypto
+ *   so it runs everywhere, browsers included. On runtimes where WebCrypto
  *   hashing is slow (it re-hashes the entire workblock on every stamp
  *   trial), a platform package may install a faster engine via
- *   {@link setStamper} — e.g. `@reticulum/node`'s `node:crypto` engine with
+ *   {@link setStamper}, for example `@reticulum/node`'s `node:crypto` engine with
  *   hash-state copying and worker-thread generation, or
  *   `@reticulum/wasm-stamper`'s hash-wasm engine for browsers (WASM SHA-256
  *   with `save()`/`load()` midstate cloning). The wire format and
@@ -59,7 +59,7 @@
  * @typedef {Object} GenerateStampOptions
  * @property {number} [expandRounds] - HKDF workblock expansion rounds.
  *   Defaults to {@link WORKBLOCK_EXPAND_ROUNDS} (3000, LXMF message stamps).
- *   RNS 1.6.0 announce and path request stamps pass `0` — their proof hashes
+ *   RNS 1.6.0 announce and path request stamps pass `0`. Their proof hashes
  *   the raw material (Python passes `expand_rounds=0` explicitly).
  * @property {number} [size] - Stamp length in bytes. Defaults to
  *   {@link STAMP_SIZE} (32, the LXMF/Python `generate_stamp` default). RNS
@@ -67,7 +67,7 @@
  *   Python `Identity.STAMPLENGTH`).
  * @property {AbortSignal} [signal] - Cancels the search: the call resolves
  *   to `null` once the signal is aborted. Engines check the signal at their
- *   natural suspension points; a worker-thread engine cannot interrupt a
+ *   natural suspension points, and a worker-thread engine cannot interrupt a
  *   search already dispatched to its worker.
  */
 
@@ -91,7 +91,7 @@
  *   `[stamp, value]` where `value` is the stamp's leading-zero-bit count, or
  *   `null` when a supplied {@link GenerateStampOptions.signal} aborted the
  *   search. `stampCost` is a fractional 8.8 fixed-point cost quantized onto
- *   the {@link TAB} target grid — at whole-number costs the target is
+ *   the {@link TAB} target grid. At whole-number costs the target is
  *   byte-identical to the `2^(256 - cost)` LXMF boundary, so integer-cost
  *   callers are unaffected.
  */
@@ -136,9 +136,9 @@ export function msgpackUint(n) {
 
 /** Standard message-stamp HKDF expansion rounds (regular stamps). */
 export const WORKBLOCK_EXPAND_ROUNDS = 3000;
-/** Propagation-node stamp expansion rounds (cheaper — store-and-forward throttles). */
+/** Propagation-node stamp expansion rounds (cheaper, for store-and-forward throttles). */
 export const WORKBLOCK_EXPAND_ROUNDS_PN = 1000;
-/** Peering-key expansion rounds (cheapest — between propagation nodes). */
+/** Peering-key expansion rounds (cheapest, between propagation nodes). */
 export const WORKBLOCK_EXPAND_ROUNDS_PEERING = 25;
 /** Stamp size in bytes: HASHLENGTH//8 = 256//8 = 32. */
 export const STAMP_SIZE = 32;
@@ -361,16 +361,16 @@ export function targetFromCost(cost) {
 
 /**
  * Computes the 32-byte big-endian proof-of-work target for a (possibly
- * fractional) cost — the encoding engine implementations compare candidate
- * digests against bytewise during {@link StamperEngine.generateStamp}
- * searches. The value mirrors Python `Stamps.target_from_cost`; the bytewise
+ * fractional) cost. The engine implementations compare candidate
+ * digests against it bytewise during {@link StamperEngine.generateStamp}
+ * searches, and the value mirrors Python `Stamps.target_from_cost`. The bytewise
  * encoding is the JS engine seam's form of the `LXMF.LXStamper`
  * `SHA256(workblock || stamp) <= 2^(256 - target_bits)` threshold.
  *
  * At whole-number costs this is exactly the `2^(256 - cost)` LXMF boundary
  * encoding, so engines previously mining integer-bit targets produce
  * byte-identical comparisons. Python compares BigInts, where a cost-0
- * target of `2^256` passes every digest; the all-ones encoding used here
+ * target of `2^256` passes every digest. The all-ones encoding used here
  * for that case is exactly equivalent for 32-byte digests, since no digest
  * can exceed `2^256 - 1`.
  *
@@ -394,8 +394,8 @@ export function stampTargetBytesFromCost(cost) {
 }
 
 /**
- * Normalizes the legacy engine call form — a bare `expandRounds` number as
- * the third argument of {@link StamperEngine.generateStamp} — into the
+ * Normalizes the legacy engine call form (a bare `expandRounds` number as
+ * the third argument of {@link StamperEngine.generateStamp}) into the
  * canonical {@link GenerateStampOptions} object. `undefined` and `null`
  * yield the empty options object (engines then apply their defaults).
  *
@@ -464,8 +464,8 @@ async function webCryptoFullHash(data) {
  *
  * Repeats `expandRounds` iterations, each producing 256 bytes of HKDF output
  * keyed on the material and salted with `SHA256(material || msgpack(n))`. With
- * the default 3000 rounds the workblock is 768 KiB — deliberately
- * cache-unfriendly to limit GPU/ASIC speedup.
+ * the default 3000 rounds the workblock is 768 KiB, deliberately
+ * cache-unfriendly to limit GPU and ASIC speedup.
  *
  * @param {Uint8Array} material - The 32-byte message_id (or peering_id).
  * @param {number} [expandRounds] - Number of HKDF expansion rounds.
@@ -606,7 +606,7 @@ let engine = webCryptoEngine;
 
 /**
  * Returns the currently installed {@link StamperEngine}. The default is the
- * pure-WebCrypto engine; platform packages may replace it via
+ * pure-WebCrypto engine, and platform packages may replace it via
  * {@link setStamper}.
  *
  * @returns {StamperEngine}
@@ -617,7 +617,7 @@ export function getStamper() {
 
 /**
  * Installs a {@link StamperEngine} (or resets to the WebCrypto default with
- * `null`). Callers must pass an object providing all five engine functions;
+ * `null`). Callers must pass an object that provides all five engine functions,
  * otherwise a `TypeError` is thrown and the current engine is left untouched.
  *
  * This is an explicit opt-in: importing `@reticulum/core` never changes the
@@ -704,18 +704,18 @@ export function stampValid(stamp, targetCost, workblock) {
 /**
  * Searches for a valid stamp by random trial through the installed engine
  * (Python `Stamps.generate_stamp`). The search never blocks the calling
- * thread when the installed engine mines off-thread (e.g. `@reticulum/node`'s
+ * thread when the installed engine mines off-thread (for example `@reticulum/node`'s
  * worker-thread engine).
  *
- * The third argument keeps its historical positional form — a bare
- * `expandRounds` number (default {@link WORKBLOCK_EXPAND_ROUNDS}) — and also
+ * The third argument keeps its historical positional form (a bare
+ * `expandRounds` number with default {@link WORKBLOCK_EXPAND_ROUNDS}), and also
  * accepts a {@link GenerateStampOptions} object for the RNS 1.6.0 call sites
  * (`expandRounds: 0`, `size: STAMP_LENGTH`, optional `signal`). The engine is
  * dispatched in whichever form the caller supplied, so engines built for the
  * positional contract keep working unchanged.
  *
  * @param {Uint8Array} messageId - The 32-byte LXMF message_id (or any stamp
- *   material, e.g. `dest_hash ‖ public_key ‖ name_hash` for announces).
+ *   material, for example `dest_hash ‖ public_key ‖ name_hash` for announces).
  * @param {number} stampCost - Required fractional 8.8 fixed-point cost (at
  *   whole-number costs identical to the historical leading-zero-bit target).
  * @param {number|GenerateStampOptions} [expandRoundsOrOptions]

@@ -76,7 +76,7 @@ function _fromHex(hex) {
  */
 
 /**
- * A decoded channel delivery. See the v1 module's `RFedDecodedMessage` — the
+ * A decoded channel delivery. See the v1 module's `RFedDecodedMessage`. The
  * RTID codec is client-side framing and survives (posts are opaque `bin` to
  * the node, §4.2).
  *
@@ -93,7 +93,7 @@ function _fromHex(hex) {
  */
 
 /**
- * A derived channel entry — what {@link RFedClient#_channel} caches per name.
+ * A derived channel entry, which {@link RFedClient#_channel} caches per name.
  * @typedef {Object} ChannelEntry
  * @property {import("@reticulum/core").Identity} identity - The channel's
  *   derived Identity (holds the EC key to the channel).
@@ -108,7 +108,7 @@ export class RFedClient {
   /**
    * @param {Object} opts
    * @param {import("@reticulum/core").Identity} opts.identity - The device's
-   *   own identity; its `lxmf.delivery` hash is the Device Address (§1).
+   *   own identity, and its `lxmf.delivery` hash is the Device Address (§1).
    * @param {any} opts.rns - The Reticulum instance.
    * @param {Object} [opts.config]
    */
@@ -119,7 +119,7 @@ export class RFedClient {
 
     /** Cached channel derivations: channel name → derivation entry. */
     this.channels = new Map();
-    /** Channels subscribed as raw (non-LXMF); decoded via unwrapRaw. */
+    /** Channels subscribed as raw (non-LXMF), decoded via unwrapRaw. */
     this.rawChannels = new Set();
     /** The node's announce app_data, once heard: `[name, cost, 3, backup]`. */
     this.nodeAppData = null;
@@ -179,8 +179,8 @@ export class RFedClient {
   }
 
   /**
-   * Watches the node's `rfed.link` announce for its app_data — the cost of a
-   * post (§2, §4.2) and whether it takes backup registrations.
+   * Watches the node's `rfed.link` announce for its app_data, which carries
+   * the cost of a post (§2, §4.2) and whether the node takes backup registrations.
    *
    * @param {Uint8Array} nodeHash
    * @private
@@ -242,7 +242,7 @@ export class RFedClient {
   /**
    * Opens the link to the node's `rfed.link` (§3.1): LINKREQUEST, proof,
    * identify. Registers the delivery handlers the node's pushes arrive on
-   * (§3.3). Does not send the hello — call {@link hello}.
+   * (§3.3). Does not send the hello. Call {@link hello}.
    *
    * @param {Uint8Array} nodeHash - The node's `rfed.link` destination hash.
    * @returns {Promise<void>}
@@ -290,10 +290,10 @@ export class RFedClient {
    *
    * @param {Object} [opts]
    * @param {boolean} [opts.active] - `true` asks the node to serve the
-   *   device; `false` to keep its registration silent (the backup
+   *   device, or `false` to keep its registration silent (the backup
    *   registration, §7.1).
    * @param {number|null} [opts.since] - Seconds, given with the hello that
-   *   activates a backup registration (§7.3); `nil` at any other time.
+   *   activates a backup registration (§7.3), and `nil` at any other time.
    * @returns {Promise<HelloAnswer>}
    */
   async hello({ active = true, since = null } = {}) {
@@ -368,7 +368,7 @@ export class RFedClient {
 
   /**
    * Marks a channel raw (non-LXMF): incoming deliveries decode via the raw
-   * path (the wire protocol is identical — posts are opaque to the node).
+   * path (the wire protocol is identical, and posts are opaque to the node).
    *
    * @param {string} channelName
    * @returns {Promise<boolean>}
@@ -390,7 +390,7 @@ export class RFedClient {
    * @param {import("@reticulum/lxmf").LXMessage} lxmMessage - The LXMF
    *   message to wrap (the RTID codec is client-side framing, unchanged).
    * @param {Object} [opts]
-   * @param {Uint8Array|null} [opts.stamp] - A prepared stamp; generated from
+   * @param {Uint8Array|null} [opts.stamp] - A prepared stamp, generated from
    *   the announced cost when omitted and needed.
    * @returns {Promise<boolean>}
    */
@@ -409,8 +409,8 @@ export class RFedClient {
   }
 
   /**
-   * Publishes raw (non-LXMF) bytes to a channel — the RTID prelude carries
-   * the sender key; no LXMF envelope (§11.1.1 in dacar's terms).
+   * Publishes raw (non-LXMF) bytes to a channel. The RTID prelude carries
+   * the sender key, and there is no LXMF envelope (§11.1.1 in dacar's terms).
    *
    * @param {string} channelName
    * @param {Uint8Array} payload - Raw application payload.
@@ -431,7 +431,7 @@ export class RFedClient {
 
   /**
    * Sends one already-framed post with its stamp (§4.2): the post is the
-   * content; the stamp is made and checked with LXMF's own stamper over
+   * content, and the stamp is made and checked with LXMF's own stamper over
    * `channel (16) followed by post`.
    *
    * @param {{ channelHash: Uint8Array }} channel

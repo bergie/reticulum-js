@@ -2,16 +2,16 @@
  * @file stamp-crypto.js
  * @description Synchronous `node:crypto` primitives for the fast stamp
  *   engine (work doc #45). These mirror the WebCrypto default engine in
- *   `@reticulum/core`'s `utils/stamper.js` byte-for-byte — the workblock is
+ *   `@reticulum/core`'s `utils/stamper.js` byte-for-byte: the workblock is
  *   identical, and stamp validity uses the same boundary semantics
  *   (`SHA256(workblock || stamp) <= 2^(256 - targetCost)`, exactly as the
- *   Python `LXStamper` reference — note this is subtly different from pure
- *   leading-zero-bit counting at the boundary value) — but run 1–2 orders of
+ *   Python `LXStamper` reference, though note this is subtly different from pure
+ *   leading-zero-bit counting at the boundary value). They run 1 to 2 orders of
  *   magnitude faster by:
  *
  *   - using OpenSSL's SHA-256 (`createHash`), which avoids re-hashing the
- *     whole workblock per stamp trial via `hash.copy()` + `update(stamp)`;
- *   - avoiding all BigInt/hex round-trips (bytewise digest comparison);
+ *     whole workblock per stamp trial via `hash.copy()` and `update(stamp)`,
+ *   - avoids all BigInt and hex round-trips (bytewise digest comparison),
  *   - building the workblock with `hkdfSync` instead of three async
  *     WebCrypto calls per round.
  *
@@ -167,16 +167,16 @@ const STAMP_POOL_TRIALS = 64;
  * Mathematically identical to hashing `workblock ‖ stamp` per trial.
  *
  * The cost is a fractional 8.8 fixed-point cost quantized onto the RNS TAB
- * target grid (Python `Stamps.generate_stamp`); at whole-number costs the
+ * target grid (Python `Stamps.generate_stamp`), and at whole-number costs the
  * trial boundary is byte-identical to the historical `2^(256 - cost)` LXMF
  * threshold.
  *
  * @param {Uint8Array} messageId - The stamp material (message_id, announce
- *   material, …).
+ *   material, and more).
  * @param {number} stampCost - Required fractional cost.
  * @param {number|import("@reticulum/core/src/utils/stamper.js").GenerateStampOptions} [options] -
  *   Legacy positional `expandRounds`, or options (`expandRounds`, `size`,
- *   `signal`). The signal is checked per pool refill; the worker thread
+ *   `signal`). The signal is checked per pool refill, and the worker thread
  *   cannot observe it mid-search.
  * @returns {[Uint8Array, number]|null} `[stamp, value]` (value =
  *   leading-zero-bit count), or `null` when aborted via the signal.

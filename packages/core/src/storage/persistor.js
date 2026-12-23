@@ -6,12 +6,12 @@
  * we have actually communicated with ({@link Persistor#markContacted}) or
  * explicitly favorited ({@link Persistor#store}) are written. The in-memory
  * `knownDestinations` / `knownRatchets` / routing table are left untouched
- * (they cache everything heard, which routing still needs); persistence is
+ * (they cache everything heard, which routing still needs). Persistence is
  * purely additive and selective.
  *
- * Values are msgpack-encoded `Uint8Array`; the {@link StorageAdapter} backend
+ * Values are msgpack-encoded `Uint8Array`, and the {@link StorageAdapter} backend
  * stores them opaquely. Each identity record encodes as the 4-element msgpack
- * array `[timestamp, packet_hash, public_key, app_data]` — the same layout as
+ * array `[timestamp, packet_hash, public_key, app_data]`, the same layout as
  * microReticulum's `Persistence::IdentityEntry` codec.
  *
  * Mined destination announce stamps (RNS 1.6.0) are also persisted here, but
@@ -153,7 +153,7 @@ function decodeStampEntry(bytes) {
 
 /**
  * The serializable fields of a routing-table entry. The live `interface`
- * reference is not serializable and is dropped on encode; its `name` is kept
+ * reference is not serializable and is dropped on encode. Its `name` is kept
  * as `interfaceName` so {@link RoutingTable#getRoute} can re-associate the
  * correct medium after a restart.
  *
@@ -164,8 +164,8 @@ function decodeStampEntry(bytes) {
  * @property {number} expires
  * @property {Uint8Array[]} [randomBlobs]
  * @property {string|null} [interfaceName] Name of the learning interface.
- * @property {{ name?: string } | null} [interface] Live interface reference; not
- *   serialised — `encodeRoute` reads only its `name` as a fallback for
+ * @property {{ name?: string } | null} [interface] Live interface reference, not
+ *   serialized, since `encodeRoute` reads only its `name` as a fallback for
  *   {@link interfaceName} (routes added via `addOrUpdateRoute` set
  *   `interfaceName` directly).
  */
@@ -188,7 +188,7 @@ function encodeRoute(route) {
 /**
  * @param {Uint8Array} bytes
  * @returns {PersistableRoute & { interface: null }} route with `interface: null`
- *   and `interfaceName` populated — the live Interface reference is re-associated
+ *   and `interfaceName` populated, and the live Interface reference is re-associated
  *   by {@link RoutingTable#getRoute} on first access via the transport's
  *   interface resolver.
  * @throws when the bytes do not decode to a tuple.
@@ -215,12 +215,12 @@ function decodeRoute(bytes) {
  * dispatched by `TransportCore._handleAnnounce`).
  *
  * @typedef {Object} StorableAnnounce
- * @property {Uint8Array} [destinationHash] Destination hash; overrides the
+ * @property {Uint8Array} [destinationHash] Destination hash, and it overrides the
  *   positional argument to {@link Persistor#store} when present.
  * @property {Identity} identity Identity carrying the public key to persist.
  * @property {Uint8Array|null} [appData] App-specific metadata from the announce.
  * @property {Uint8Array|null} [ratchet] 32-byte ratchet X25519 pub, if present.
- * @property {Uint8Array} [packetHash] Announce packet hash; derived from
+ * @property {Uint8Array} [packetHash] Announce packet hash, derived from
  *   `packet` when absent, else the public-key hash.
  * @property {{ getHash(): Promise<Uint8Array> }} [packet] The announce Packet.
  */
@@ -235,10 +235,10 @@ function decodeRoute(bytes) {
  *   Persistor observes what the transport writes (work doc #37).
  * @property {Map<string, {ratchet: Uint8Array, received: number}>} [knownRatchets] The
  *   transport instance's ratchet cache map (same aliasing requirement).
- * @property {{ routes: Map<string, any> }} [routingTable] Transport path table;
- *   its `routes` map is read/written directly.
+ * @property {{ routes: Map<string, any> }} [routingTable] Transport path table,
+ *   and its `routes` map is read/written directly.
  * @property {number} [debounceMs] Coalesce window for writes triggered by
- *   {@link Persistor#markContacted}. Defaults to 3000; `<= 0` disables
+ *   {@link Persistor#markContacted}. Defaults to 3000, and `<= 0` disables
  *   auto-flush (the caller drives {@link Persistor#flush}).
  */
 
@@ -275,7 +275,7 @@ export class Persistor {
     this.routingTable = routingTable ?? null;
     this.debounceMs = debounceMs;
     /**
-     * Hex destination hashes slated for persistence — communicated-with OR
+     * Hex destination hashes slated for persistence: communicated-with, or
      * explicitly favorited.
      * @type {Set<string>}
      */
@@ -347,13 +347,13 @@ export class Persistor {
   }
 
   /**
-   * Explicitly persists a destination (e.g. a favorited contact), regardless of
+   * Explicitly persists a destination (for example a favorited contact), regardless of
    * whether we have communicated with it.
    *
    * If the destination has already been learned from a heard announce, its
    * current identity/ratchet/path state is written immediately. To persist a
-   * peer that has not been learned yet — or to refresh from a specific announce
-   * — pass `announce`; it accepts a transport `announce` event's `detail`
+   * peer that has not been learned yet, or to refresh from a specific announce,
+   * pass `announce`. It accepts a transport `announce` event's `detail`
    * object directly (see {@link StorableAnnounce}).
    *
    * Flushes immediately so the favorite survives an ungraceful crash.
@@ -415,13 +415,13 @@ export class Persistor {
    * destination, mirroring `Stamps.load_destination_stamp`. The record is
    * fully re-validated on load: record version, stamp length, recomputed
    * fractional value ({@link stampValue}) and {@link stampValid} against
-   * `requiredValue` — a record mined below the current requirement (e.g. the
-   * operator raised the emission target) regenerates, never loads.
+   * `requiredValue`. A record mined below the current requirement (for example the
+   * operator raised the emission target) regenerates, and never loads.
    *
    * @param {Uint8Array|string} destinationHash
    * @param {Uint8Array} material The stamp's identifying material
-   *   (`Destination.stampMaterial()`); the proof hashes `material ‖ stamp`.
-   * @param {number} requiredValue Minimum acceptable fractional value — the
+   *   (`Destination.stampMaterial()`), and the proof hashes `material ‖ stamp`.
+   * @param {number} requiredValue Minimum acceptable fractional value, the
    *   destination's emission target (Python passes `Destination.target_value`).
    * @returns {Promise<[Uint8Array, number]|null>} `[stamp, value]`, or null
    *   when disabled, absent, unreadable, foreign-versioned or below the
@@ -474,7 +474,7 @@ export class Persistor {
    * so the write converts "mine on every boot" into "slow first boot, free
    * after". Written immediately (not debounced) so an ungraceful crash
    * cannot lose the just-mined proof-of-work. Failures are logged and
-   * swallowed — the in-memory stamp still works; only restart tolerance is
+   * swallowed. The in-memory stamp still works, and only restart tolerance is
    * lost.
    *
    * @param {Uint8Array|string} destinationHash

@@ -17,7 +17,7 @@
  * sender gets delivery confirmation) before handing the plaintext to the
  * channel for ordering and dispatch.
  *
- * `Channel` is not constructed directly; obtain one from `link.getChannel()`.
+ * `Channel` is not constructed directly. Obtain one from `link.getChannel()`.
  *
  * Concurrency note: JS is single-threaded, so ring mutations are kept
  * synchronous (no `await` inside a critical section) and sends are serialized
@@ -30,11 +30,11 @@ import { LogLevel, log } from "../utils/log.js";
 
 /**
  * System-reserved message types (>= 0xf000). Applications may not register
- * these; only the library (e.g. the Buffer stream layer) may.
+ * these, and only the library (for example the Buffer stream layer) may.
  * @enum {number}
  */
 export const SystemMessageTypes = {
-  /** `StreamDataMessage` — byte-stream frames. */
+  /** `StreamDataMessage`: byte-stream frames. */
   SMT_STREAM_DATA: 0xff00,
 };
 
@@ -81,7 +81,7 @@ export const MessageState = {
 /**
  * Base type for any message sent or received on a Channel.
  *
- * Subclasses MUST set a unique `MSGTYPE` (< `0xf000`; values `>= 0xf000` are
+ * Subclasses MUST set a unique `MSGTYPE` (below `0xf000`, since values `>= 0xf000` are
  * system-reserved) and implement {@link pack} / {@link unpack}. The class must
  * also be constructable with no arguments (used to validate registration and to
  * instantiate on receive).
@@ -118,7 +118,7 @@ const ENVELOPE_HEADER_SIZE = 6;
  *
  *   `header(2, BE) || data`
  *
- * where the header packs `stream_id` (bits 0–13, mask 0x3fff), the `compressed`
+ * where the header packs `stream_id` (bits 0 to 13, mask 0x3fff), the `compressed`
  * flag (bit 14, 0x4000) and the `eof` flag (bit 15, 0x8000). Driven by the Web
  * Stream buffer layer (`./buffer.js`).
  */
@@ -133,7 +133,7 @@ export class StreamDataMessage extends MessageBase {
 
   constructor() {
     super();
-    /** Local (reader) or remote (writer) stream id, 0–0x3fff. */
+    /** Local (reader) or remote (writer) stream id, 0 to 0x3fff. */
     this.streamId = 0;
     /** Frame payload (possibly compressed). @type {Uint8Array} */
     this.data = new Uint8Array(0);
@@ -194,7 +194,7 @@ export function _setStreamAdapters(adapters) {
  * Internal wrapper that carries a message over a channel and tracks its state.
  *
  * On the wire: `msgtype(2) || sequence(2) || length(2) || data`. The `length`
- * field is written for protocol consistency; unpacking slices everything after
+ * field is written for protocol consistency, and unpacking slices everything after
  * the 6-byte header (matching the Python reference).
  */
 export class Envelope {
@@ -287,8 +287,8 @@ export class Envelope {
  * Abstract transport adapter a {@link Channel} sends through. The concrete
  * link-backed implementation is {@link LinkChannelOutlet}.
  *
- * "Packet" here is the opaque handle a concrete outlet returns from `send`;
- * the channel only ever passes it back to the outlet's other methods.
+ * "Packet" here is the opaque handle a concrete outlet returns from `send`,
+ * and the channel only ever passes it back to the outlet's other methods.
  */
 export class ChannelOutletBase {
   /** @param {Uint8Array} _raw @returns {Promise<any>} */
@@ -336,12 +336,12 @@ export class ChannelOutletBase {
   }
   /**
    * Only-if-larger timeout bump (used by `Channel._updatePacketTimeouts`).
-   * Base no-op; outlets with timer state override it.
+   * Base no-op. Outlets with timer state override it.
    * @param {any} _packet
    * @param {number} _timeoutSeconds
    */
   extendTimeout(_packet, _timeoutSeconds) {}
-  /** Release listeners / timers. Base no-op; outlets override it. */
+  /** Release listeners and timers. Base no-op, and outlets override it. */
   _cleanup() {}
 }
 
@@ -368,7 +368,7 @@ const SEQ_MODULUS = 0x10000;
 /**
  * Reliable message channel over a {@link ChannelOutletBase}.
  *
- * Obtained via `link.getChannel()`; not constructed directly.
+ * Obtained via `link.getChannel()`, and not constructed directly.
  */
 export class Channel {
   /** @param {ChannelOutletBase} outlet */
@@ -464,7 +464,7 @@ export class Channel {
 
   /**
    * Register a system message type (MSGTYPE `>= 0xf000`). Library use only
-   * (e.g. the Buffer stream layer's `StreamDataMessage`).
+   * (for example the Buffer stream layer's `StreamDataMessage`).
    * @param {typeof MessageBase} messageClass
    */
   _registerSystemMessageType(messageClass) {
@@ -473,7 +473,7 @@ export class Channel {
 
   /**
    * Add a handler for incoming messages. Handlers are invoked in insertion
-   * order; if one returns `true`, processing stops (later handlers are skipped).
+   * order, and if one returns `true`, processing stops (later handlers are skipped).
    * @param {(message: MessageBase) => boolean} callback
    */
   addMessageHandler(callback) {
@@ -902,14 +902,14 @@ export class Channel {
   /**
    * Open a `ReadableStream<Uint8Array>` that receives byte-stream frames
    * addressed to `streamId`. Registers `StreamDataMessage` as a system type
-   * and a per-stream handler; the stream closes once an `eof` frame has been
+   * and a per-stream handler, and the stream closes once an `eof` frame has been
    * delivered.
    *
    * Compression: a bz2 module injected on the link (`link.bz2`, the same field
-   * Resources use) decompresses inbound frames; without it a compressed frame
+   * Resources use) decompresses inbound frames. Without it a compressed frame
    * errors the stream.
    *
-   * @param {number} streamId - local stream id to receive at (0–0x3fff).
+   * @param {number} streamId - local stream id to receive at (0 to 0x3fff).
    * @param {{ bz2?: any }} [options] - override the link's injected bz2.
    * @returns {ReadableStream<Uint8Array>}
    */
@@ -923,14 +923,14 @@ export class Channel {
   /**
    * Open a `WritableStream<Uint8Array>` that sends byte-stream frames to the
    * peer's `streamId`. Each written chunk is split into `StreamDataMessage`-
-   * sized frames; backpressure follows the channel send window. `close()`
+   * sized frames, and backpressure follows the channel send window. `close()`
    * sends a final `eof` frame.
    *
    * Compression: when a bz2 module is available (via `options.bz2` or
    * `link.bz2`), each frame is compressed only when compression actually
    * shrinks it.
    *
-   * @param {number} streamId - remote stream id to send to (0–0x3fff).
+   * @param {number} streamId - remote stream id to send to (0 to 0x3fff).
    * @param {{ bz2?: any }} [options] - override the link's injected bz2.
    * @returns {WritableStream<Uint8Array>}
    */
@@ -1012,7 +1012,7 @@ export class LinkChannelOutlet extends ChannelOutletBase {
   /**
    * Hashes whose proof arrived before `send()` registered the handle. With a
    * zero-latency (mock) transport the proof round-trip completes inside
-   * `outlet.send`'s await — before the handle is stored — so we stash those
+   * `outlet.send`'s await, before the handle is stored, so we stash those
    * hashes and reconcile when `send()` lands.
    * @type {Set<string>}
    */

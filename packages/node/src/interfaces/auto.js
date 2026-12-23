@@ -1,30 +1,30 @@
 /**
  * @file auto.js
- * @description AutoInterface — zero-config IPv6-multicast LAN/Wi-Fi peering
+ * @description AutoInterface: zero-config IPv6-multicast LAN and Wi-Fi peering
  *   (Node.js), wire-compatible with the Python reference AutoInterface.
  *
  * AutoInterface discovers peers on the local link with **IPv6 multicast** and
  * talks to each one over IPv6 unicast UDP via a spawned
  * {@link AutoInterfacePeer}. This module covers work doc #12 through **Phase 2**:
  *
- * - Phase 1 — interface enumeration/adoption, multicast-address and
- *   discovery-token derivation, the per-interface multicast + unicast discovery
+ * - Phase 1: interface enumeration and adoption, multicast-address and
+ *   discovery-token derivation, the per-interface multicast and unicast discovery
  *   sockets, the announce loop, discovery-packet authentication, and peer
  *   tracking (`addPeer`/`refreshPeer`).
- * - Phase 2 — the data path: a per-interface UDP data socket, raw
+ * - Phase 2: the data path, with a per-interface UDP data socket, raw
  *   `Packet` serialize/deserialize (no KISS framing), the multi-interface
  *   dedup deque, `AutoInterfacePeer` spawning, and auto-registration of spawned
  *   peers with the transport via the `attachTransport` hook.
- * - Phase 3 — the lifecycle jobs: peer expiry, reverse-peering send,
- *   link-local-address rebind, and the multicast-echo carrier watchdog.
+ * - Phase 3: the lifecycle jobs (peer expiry, reverse-peering send,
+ *   link-local-address rebind, and the multicast-echo carrier watchdog).
  *
- * Phase 4 (register in the interface registry; schema already present) remains.
+ * Phase 4 (register in the interface registry, with the schema already present) remains.
  *
  * ## Why no KISS framing here
  *
  * Unlike the TCP/WebSocket interfaces, AutoInterface's discovery packets are
- * **not** RNS packets — they are a 32-byte SHA-256 token, one per UDP datagram
- * — and the per-peer data path also sends one raw RNS packet per datagram with
+ * **not** RNS packets. They are a 32-byte SHA-256 token, one per UDP datagram,
+ * and the per-peer data path also sends one raw RNS packet per datagram with
  * no HDLC framing. So both the parent `AutoInterface` (discovery) and the
  * spawned {@link AutoInterfacePeer} (data) bypass the `framer.js` stream
  * machinery and speak raw `dgram` directly. The parent never exposes
@@ -34,9 +34,9 @@
  * ## Multicast in Node
  *
  * Per-interface operation is achieved by binding/joining/sending against the
- * interface's **scoped link-local address** (e.g. `fe80::1%lo0`). Node's
+ * interface's **scoped link-local address** (for example `fe80::1%lo0`). Node's
  * `addMembership(group, scopedLL)` and `setMulticastInterface(scopedLL)` accept
- * that form on macOS/Linux; the older `::%<ifindex>` form is rejected.
+ * that form on macOS and Linux. The older `::%<ifindex>` form is rejected.
  */
 import dgram from "node:dgram";
 import { Identity } from "@reticulum/core/src/core/identity.js";
@@ -94,7 +94,7 @@ const MULTICAST_TYPE = {
 /**
  * Loopback names that are skipped on every platform, matching the Python
  * reference. (Loopback is only adoptable when explicitly listed in
- * `devices`, for testing — see {@link AutoInterface._isAdoptable}.)
+ * `devices`, for testing, see {@link AutoInterface._isAdoptable}.)
  */
 const ALL_IGNORE_IFS = ["lo0", "lo"];
 /**
@@ -113,7 +113,7 @@ const DARWIN_IGNORE_IFS = ["awdl0", "llw0", "lo0", "en5"];
  * @param {Uint8Array} params.groupId - Raw group id bytes.
  * @param {string} [params.scope] - IPv6 scope nibble (see {@link SCOPE}).
  * @param {string} [params.multicastAddressType] - `permanent` or `temporary`.
- * @returns {Promise<string>} The multicast address string (e.g.
+ * @returns {Promise<string>} The multicast address string (for example
  *   `ff12:0:d70b:fb1c:16e4:5e39:485e:31e1` for the default group).
  */
 export async function computeDiscoveryAddress({
@@ -156,7 +156,7 @@ export async function computeDiscoveryToken(groupId, linkLocalAddr) {
  * @typedef {Object} AutoInterfaceOptions
  * @property {string} [name] - Human-readable interface name.
  * @property {string} [groupId] - Peering group id. Nodes with the same group id
- *   discover each other; different groups are isolated. Defaults to
+ *   discover each other, and different groups are isolated. Defaults to
  *   `"reticulum"`.
  * @property {"link"|"admin"|"site"|"organisation"|"global"} [discoveryScope] -
  *   IPv6 multicast scope. Defaults to `"link"`.
@@ -171,7 +171,7 @@ export async function computeDiscoveryToken(groupId, linkLocalAddr) {
  *   adoptable, which is how the loopback smoketest pins a single interface).
  * @property {string[]} [ignoredDevices] - Extra interface names to skip.
  * @property {number} [configuredBitrate] - Override the default bitrate guess.
- * @property {number} [ifacSize] - IFAC size in bytes (0 disables; reserved, v1
+ * @property {number} [ifacSize] - IFAC size in bytes (0 disables IFAC, and v1
  *   runs with IFAC disabled).
  * @property {string} [networkName] - Shared IFAC network name (`ifac_netname`).
  * @property {string} [passphrase] - Shared IFAC passphrase (`ifac_netkey`).
@@ -188,14 +188,14 @@ export async function computeDiscoveryToken(groupId, linkLocalAddr) {
  */
 
 /**
- * AutoInterface — zero-config IPv6-multicast local-network peering.
+ * AutoInterface: zero-config IPv6-multicast local-network peering.
  *
- * Phases 1–3 of work doc #12: discovery + peer tracking (1), the data path (2),
- * and the lifecycle jobs — peer expiry, reverse-peering send, link-local
- * rebind, multicast-echo watchdog (3). Phase 4 (register in the interface
- * registry; schema already present) remains.
- * (`AutoInterfacePeer`) and registering it with a transport arrives in Phase 2;
- * the lifecycle jobs (expiry, reverse-peering send, rebind, watchdog) arrive in
+ * Phases 1 to 3 of work doc #12: discovery and peer tracking (1), the data path (2),
+ * and the lifecycle jobs (3): peer expiry, reverse-peering send, link-local
+ * rebind, and the multicast-echo watchdog. Phase 4 (register in the interface
+ * registry, with the schema already present) remains.
+ * (`AutoInterfacePeer`) and registering it with a transport arrives in Phase 2,
+ * and the lifecycle jobs (expiry, reverse-peering send, rebind, watchdog) arrive in
  * Phase 3.
  *
  * The parent interface dispatches:
@@ -354,14 +354,14 @@ export class AutoInterface extends Interface {
     this.spawnedInterfaces = {};
     /**
      * Multi-interface dedup deque: recent data-packet hashes with their expiry.
-     * Capped at {@link MULTI_IF_DEQUE_LEN} entries; a hit within
+     * Capped at {@link MULTI_IF_DEQUE_LEN} entries, and a hit within
      * {@link MULTI_IF_DEQUE_TTL_SECS} drops a duplicate seen on another interface.
      * @type {Array<{ hash: Uint8Array; expiresAt: number }>}
      */
     this.mifDeque = [];
     /**
      * Transport that owns this interface, set via {@link attachTransport}. When
-     * present, spawned peers are auto-registered with it; otherwise the caller
+     * present, spawned peers are auto-registered with it, and otherwise the caller
      * registers them via the `"connection"` event.
      * @type {import("@reticulum/core/src/transport/transport.js").TransportCore | null}
      */
@@ -381,7 +381,7 @@ export class AutoInterface extends Interface {
     // Carrier-watchdog state.
     /** @type {Record<string, boolean>} ifname → carrier-lost flag */
     this.timedOutInterfaces = {};
-    /** Set whenever peer/link state changes a way that should reset announce-rate control. */
+    /** Set whenever peer/link state changes in a way that must reset announce-rate control. */
     this.carrierChanged = false;
 
     this.online = false;
@@ -400,7 +400,7 @@ export class AutoInterface extends Interface {
   }
 
   /**
-   * The parent AutoInterface has no RNS byte stream of its own — it only
+   * The parent AutoInterface has no RNS byte stream of its own, and it only
    * spawns per-peer interfaces that do. Returns `null` (rather than throwing)
    * so {@link TransportCore.addInterface} can attach the parent to receive the
    * transport ref via {@link attachTransport} without trying to grab a writer.
@@ -418,7 +418,7 @@ export class AutoInterface extends Interface {
    * Receives the owning transport from `TransportCore.addInterface` so spawned
    * peers can be auto-registered (Open Q1 of work doc #12). Also registers any
    * peers spawned before the transport was attached, so the
-   * `addInterface`/`connect` call order doesn't matter.
+   * `addInterface` and `connect` call order does not matter.
    * @param {import("@reticulum/core/src/transport/transport.js").TransportCore} transport
    */
   attachTransport(transport) {
@@ -524,7 +524,7 @@ export class AutoInterface extends Interface {
    * (including loopback), matching the Python reference, with the same
    * relaxation that lets the single-host loopback smoketest pin `lo0`
    * explicitly. (The Python reference unconditionally skips `lo0` on Darwin
-   * even when allowed; we relax only that, so production parity holds:
+   * even when allowed. We relax only that, so production parity holds:
    * loopback is never adopted without `devices`.)
    * @param {string} ifname
    * @returns {boolean}
@@ -606,7 +606,7 @@ export class AutoInterface extends Interface {
   /**
    * Opens the per-interface data socket: a UDP6 socket bound to the local
    * scoped link-local address on `dataPort`. It serves both directions of the
-   * per-peer data path — inbound datagrams are routed to the matching spawned
+   * per-peer data path. Inbound datagrams are routed to the matching spawned
    * peer's `processIncoming`, and outbound datagrams to peers on this
    * interface are sent from it. No KISS framing: one RNS packet per datagram.
    *
@@ -662,8 +662,8 @@ export class AutoInterface extends Interface {
    * Sends a raw RNS packet to a peer on the given interface, from that
    * interface's data socket. The destination is re-scoped with `%ifname` so the
    * OS routes it out the correct link-local. Semantically matches the Python
-   * reference's peer send path (it uses a shared unbound outbound socket +
-   * `addr%ifindex`; we reuse the per-interface bound
+   * reference's peer send path (it uses a shared unbound outbound socket and
+   * `addr%ifindex`, while we reuse the per-interface bound
    * data socket, which already has the correct source address).
    * @param {string} addr - Descope'd peer link-local address.
    * @param {string} ifname
@@ -694,7 +694,7 @@ export class AutoInterface extends Interface {
 
   /**
    * Multi-interface dedup check. Returns true (and remembers nothing) if the
-   * packet hash was seen within {@link MULTI_IF_DEQUE_TTL_SECS}; otherwise remembers
+   * packet hash was seen within {@link MULTI_IF_DEQUE_TTL_SECS}, and otherwise it remembers
    * it and returns false, matching the Python reference's multi-interface
    * dedup.
    * @param {Uint8Array} hash - `SHA-256` of the raw datagram bytes.
@@ -806,10 +806,11 @@ export class AutoInterface extends Interface {
    * Sends one reverse-peering packet to a peer: the same discovery token
    * (`SHA-256(group_id || own_link_local)`) unicast to the peer's address on
    * the unicast discovery port, so the peer adds us even if our multicast
-   * announce didn't reach it (the Python reference's reverse announce).
+   * announce did not reach it (the Python reference's reverse announce).
    *
    * Sent from this interface's bound unicast discovery socket, so the source is
-   * our scoped link-local (the Python reference uses a fresh unbound socket;
+   * our scoped link-local (the Python reference uses a fresh unbound socket,
+   * while we reuse the bound one, which is functionally
    * equivalent).
    * @param {string} ifname
    * @param {string} peerAddr - Descope'd peer link-local address.
@@ -896,9 +897,9 @@ export class AutoInterface extends Interface {
   }
 
   /**
-   * Multicast-echo carrier watchdog for one interface. If we haven't seen our
+   * Multicast-echo carrier watchdog for one interface. If we have not seen our
    * own multicast announce echo within `multicastEchoTimeout`, flag carrier
-   * lost; clear the flag when echoes resume, matching the Python reference.
+   * lost. Clear the flag when echoes resume, matching the Python reference.
    * @param {string} ifname
    * @param {number} now
    * @private
@@ -965,7 +966,7 @@ export class AutoInterface extends Interface {
 
   /**
    * Starts the periodic multicast announce for one interface and fires one
-   * immediately so peers don't wait a full interval to notice us.
+   * immediately so peers do not wait a full interval to notice us.
    * @param {string} ifname
    * @private
    */
@@ -982,7 +983,7 @@ export class AutoInterface extends Interface {
 
   /**
    * Tears down everything opened for one interface and drops its adoption, used
-   * when a later socket bind fails mid-`connect` (e.g. EADDRINUSE because
+   * when a later socket bind fails mid-`connect` (for example EADDRINUSE because
    * another Reticulum instance holds the port on this link). Matches the Python
    * reference's per-interface skip on configuration failure.
    * @param {string} ifname
@@ -1028,7 +1029,7 @@ export class AutoInterface extends Interface {
    * Python reference's peer announce: the token is
    * `SHA-256(group_id || own_link_local)`, sent to the multicast group. Reuses
    * the bound multicast socket (whose `setMulticastInterface` pins the link)
-   * instead of opening a fresh socket per announce — functionally identical and
+   * instead of opening a fresh socket per announce, which is functionally identical and
    * far fewer sockets.
    * @param {string} ifname
    * @returns {Promise<void>}
@@ -1173,7 +1174,7 @@ export class AutoInterface extends Interface {
    * Synchronous because {@link AutoInterfacePeer.connect} is sync-effective
    * (stream setup has no awaits), so the peer's `writable` is ready before the
    * transport grabs its writer, and `addPeer`'s effects (peer count, event)
-   * are observable immediately — matching the Python reference, where adding
+   * are observable immediately, matching the Python reference, where adding
    * a peer is synchronous.
    * @param {AutoInterfacePeer} peer
    * @private
