@@ -12,7 +12,7 @@ The `@reticulum/core` core must stay browser-safe (no `node:` specifiers, no ext
 npm install @reticulum/node
 ```
 
-This depends on [`@reticulum/core`](https://www.npmjs.com/package/@reticulum/core) automatically.
+This depends on [`@reticulum/core`](https://www.npmjs.com/package/@reticulum/core), [`@reticulum/lxmf`](https://www.npmjs.com/package/@reticulum/lxmf), and [`@reticulum/rfed`](https://www.npmjs.com/package/@reticulum/rfed) automatically. The rfed CLI runner and the store persistence helpers use the lxmf and rfed packages.
 
 ## Usage
 
@@ -43,9 +43,9 @@ if (shared) {
 
 | Export | Interface id | Node builtins | Notes |
 | --- | --- | --- | --- |
-| `TCPClientInterface` / `TCPServerInterface` | `tcp-client` / `tcp-server` | `node:net`, `node:stream` | Optional HDLC or KISS framing |
-| `AutoInterface` | `auto` | `node:dgram` | Zero-config IPv6-multicast LAN/Wi-Fi peering |
-| `LocalClientInterface` | `local-client` | `node:net`, `node:fs`, `node:os`, `node:path` | Shared-instance client + `~/.reticulum/config` discovery |
+| `TCPClientInterface` and `TCPServerInterface` | `tcp-client` and `tcp-server` | `node:net`, `node:stream` | Optional HDLC or KISS framing |
+| `AutoInterface` | `auto` | `node:dgram` | Zero-config IPv6-multicast peering on a LAN |
+| `LocalClientInterface` | `local-client` | `node:net`, `node:fs`, `node:os`, `node:path`, `node:buffer`, `node:stream` | Shared-instance client and `~/.reticulum/config` discovery |
 | `HttpPostServerInterface` | `http-server` | `node:crypto`, `node:http` | In-memory Reticulum-post exchange server |
 
 ### Interface registry

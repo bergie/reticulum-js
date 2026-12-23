@@ -129,7 +129,7 @@ import {
 } from "@reticulum/node";
 ```
 
-`LocalClientInterface` also hosts the shared-instance endpoint discovery (`getSharedInstanceEndpoint`, `loadConfig`, `parseConfigFile`, and `resolveConfigDir`, ported from the Python `~/.reticulum/config`) and a static factory that discovers and connects in one call. The factory returns a connected interface for the caller to attach, or `null` when `share_instance` is `No`, or when the endpoint is unreachable:
+`local_client.js` also exports the shared-instance endpoint discovery helpers (`getSharedInstanceEndpoint`, `loadConfig`, `parseConfigFile`, and `resolveConfigDir`, ported from the Python `~/.reticulum/config`). `LocalClientInterface` provides a static factory that discovers and connects in one call. The factory returns a connected interface for the caller to attach, or `null` when `share_instance` is `No`, or when the endpoint is unreachable:
 
 ```js
 import { LocalClientInterface } from "@reticulum/node";

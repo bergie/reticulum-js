@@ -10,14 +10,14 @@ This repository is an npm-workspaces monorepo: a browser-safe **core** package p
 
 | Package | What it provides | Runtime deps |
 | --- | --- | --- |
-| [`@reticulum/core`](packages/core/README.md) | The core: Reticulum engine, Identity, LXMF, Links, Resources, Channels, and the browser-safe client interfaces (HTTP, WebSocket, WebRTC) | none (zero-dependency, browser-safe) |
-| [`@reticulum/node`](packages/node/README.md) | Node.js interfaces (TCP, AutoInterface, LocalClient, HTTP POST server) and the interface registry | Node builtins only |
+| [`@reticulum/core`](packages/core/README.md) | The core: Reticulum engine, Identity, Links, Resources, Channels, and the browser-safe client interfaces (HTTP, WebSocket, WebRTC) | none (zero-dependency, browser-safe) |
+| [`@reticulum/node`](packages/node/README.md) | Node.js interfaces (TCP, AutoInterface, LocalClient, HTTP POST server) and the interface registry | core, lxmf, rfed (no external deps) |
 | [`@reticulum/lxmf`](packages/lxmf/README.md) | Lightweight Extensible Message Format (LXMF) implementation | core (browser-safe) |
 | [`@reticulum/rfed`](packages/rfed/README.md) | Reticulum Federation (RFed) implementation | core, lxmf (browser-safe) |
-| [`@reticulum/rngit`](packages/rngit/README.md) | Reticulum Git (rngit) transport for [isomorphic-git](https://isomorphic-git.org/) | `isomorphic-git` |
-| [`@reticulum/webrtc-node`](packages/webrtc-node/README.md) | `createPeerConnection` factory on werift, for the core's WebRTC transport on Node | `werift` |
-| [`@reticulum/websocket-server-node`](packages/websocket-server-node/README.md) | Inbound WebSocket **server** interface, built on `ws` | `ws` |
-| [`@reticulum/wasm-stamper`](packages/wasm-stamper/README.md) | Opt-in fast proof-of-work stamp engine for browsers. WASM SHA-256 with hash-state cloning (hash-wasm). About 10 to 300 times faster than the WebCrypto default stamper | `hash-wasm` |
+| [`@reticulum/rngit`](packages/rngit/README.md) | Reticulum Git (rngit) transport for [isomorphic-git](https://isomorphic-git.org/) | core, `isomorphic-git`, `@digitaldefiance/bzip2-wasm` |
+| [`@reticulum/webrtc-node`](packages/webrtc-node/README.md) | `createPeerConnection` factory on werift, for the core's WebRTC transport on Node | core, `werift` |
+| [`@reticulum/websocket-server-node`](packages/websocket-server-node/README.md) | Inbound WebSocket **server** interface, built on `ws` | core, `ws` |
+| [`@reticulum/wasm-stamper`](packages/wasm-stamper/README.md) | Opt-in fast proof-of-work stamp engine for browsers. WASM SHA-256 with hash-state cloning (hash-wasm). About 10 to 300 times faster than the WebCrypto default stamper | core, `hash-wasm` |
 
 Start with [`@reticulum/core`](packages/core/README.md). The companions add interfaces the browser-safe core cannot ship, or add subprotocol support.
 
