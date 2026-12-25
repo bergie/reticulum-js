@@ -25,10 +25,12 @@ import { Destination } from "@reticulum/core/src/core/destination.js";
 import { Identity } from "@reticulum/core/src/core/identity.js";
 import { DestType } from "@reticulum/core/src/core/packet.js";
 import { fromHex, toHex } from "@reticulum/core/src/utils/encoding.js";
+import { MicroMsgPack } from "@reticulum/core/src/utils/msgpack.js";
 import {
   buildPropagationNodeAppData,
   parsePropagationNodeAppData,
 } from "../src/announce_data.js";
+import { LXMFConstants } from "../src/index.js";
 import { Message } from "../src/message.js";
 import {
   packPropagationContainer,
@@ -75,6 +77,75 @@ describe("propagation-node announce app_data (§5.9.5) — byte-exact vs Python"
     assert.strictEqual(toHex(got), expected);
   });
 
+  test("announce metadata carries msgpack-str implementation identity (LXMF 1.3 contract)", () => {
+    const bytes = buildPropagationNodeAppData({
+      timebase: 1700000000,
+      nodeState: true,
+      perTransferLimitKb: 256,
+      perSyncLimitKb: 10240,
+      stampCost: 16,
+      stampCostFlexibility: 3,
+      peeringCost: 18,
+    });
+    // Decoded shape: [false, timebase, true, 256, 10240, [costs], metadata,
+    // [costs]] — 8 elements, per upstream 1.3.0+.
+    const decoded = MicroMsgPack.decode(bytes);
+    assert.strictEqual(decoded.length, 8);
+    assert.strictEqual(decoded[0], false);
+    // Version and impl-name values must be msgpack `str` (not `bin`):
+    // LXMF 1.3+ receivers and Columba's eligibility parser reject byte-typed
+    // values for these keys.
+    assert.ok(bytes.includes(0xa6)); // fixstr "0.11.0"
+    assert.ok(bytes.includes(0xac)); // fixstr "reticulum-js"
+    const parsed = parsePropagationNodeAppData(bytes);
+    assert.ok(parsed);
+    assert.strictEqual(parsed.implementationName, LXMFConstants.LXMF_IMPL_NAME);
+    assert.strictEqual(
+      parsed.implementationVersion,
+      LXMFConstants.LXMF_IMPL_VERSION,
+    );
+    assert.strictEqual(parsed.name, null);
+  });
+
+  test("parse accepts 1.3.0-shaped announces and tolerates pre-1.3 ones", () => {
+    // Full 1.3.0 shape with a different implementation advertised.
+    const modern = MicroMsgPack.encode([
+      false,
+      1700000000,
+      true,
+      256,
+      10240,
+      [16, 3, 18],
+      new Map([
+        [0xfe, "lxmd"],
+        [0x00, "1.3.2"],
+        [0x01, new TextEncoder().encode("Upstream")],
+      ]),
+      [16, 3, 18],
+    ]);
+    const parsed = parsePropagationNodeAppData(modern);
+    assert.ok(parsed);
+    assert.strictEqual(parsed.implementationName, "lxmd");
+    assert.strictEqual(parsed.implementationVersion, "1.3.2");
+    assert.strictEqual(parsed.name, "Upstream");
+
+    // Pre-1.3.0 senders advertise only the operator name (LXMF 1.1.0 shape).
+    const legacy = MicroMsgPack.encode([
+      false,
+      1700000000,
+      true,
+      256,
+      10240,
+      [16, 3, 18],
+      new Map([[0x01, new TextEncoder().encode("Legacy")]]),
+    ]);
+    const parsedLegacy = parsePropagationNodeAppData(legacy);
+    assert.ok(parsedLegacy);
+    assert.strictEqual(parsedLegacy.implementationName, null);
+    assert.strictEqual(parsedLegacy.implementationVersion, null);
+    assert.strictEqual(parsedLegacy.name, "Legacy");
+  });
+
   test("parse round-trips the Python bytes", () => {
     const parsed = parsePropagationNodeAppData(
       fromHex(FIXTURE.appData.expected),
@@ -89,6 +160,8 @@ describe("propagation-node announce app_data (§5.9.5) — byte-exact vs Python"
     assert.strictEqual(parsed.peeringCost, i.peeringCost);
     assert.strictEqual(parsed.name, i.name);
     assert.strictEqual(parsed.timebase, i.timebase);
+    assert.strictEqual(parsed.implementationName, "reticulum-js");
+    assert.strictEqual(parsed.implementationVersion, "0.11.0");
   });
 
   test("parse tolerates missing/empty app_data", () => {

@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+### Changed
+- Propagation-node announces now advertise the implementation identity required by the LXMF 1.3 wire contract: metadata key `0xfe` (implementation name, `reticulum-js`) and `0x00` (version, the package version), both msgpack `str`. Python lxmd 1.3.0+ rejects announces without these keys, so nodes could not peer with current Python propagation nodes, and Columba's fail-closed auto-selection ignored them. The announce also gains the upstream 1.3.0 transitional fractional-cost element (index 7, identical to index 5 for our integer costs), and the parser accepts 8-element announces and pre-1.3 senders, exposing `implementationName`/`implementationVersion`.
 
 ## [0.11.0] - 2026-12-05
 ### Fixed

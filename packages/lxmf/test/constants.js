@@ -1,4 +1,6 @@
 import assert from "node:assert";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import * as C from "../src/constants.js";
 
@@ -50,11 +52,20 @@ test("LXMF constants match upstream LXMF/LXMF.py (§5.9)", () => {
   assert.strictEqual(C.COMMENT_FOR, 0x00);
   assert.strictEqual(C.CONTINUATION_OF, 0x00);
 
-  // Propagation-node metadata keys (§5.9.5)
+  // Propagation-node metadata keys (§5.9.5, LXMF 1.3.0 wire contract)
   assert.strictEqual(C.PN_META_VERSION, 0x00);
   assert.strictEqual(C.PN_META_NAME, 0x01);
   assert.strictEqual(C.PN_META_CUSTOM, 0xff);
+  assert.strictEqual(C.PN_META_IMPL_NAME, 0xfe);
 
   // Functionality signalling (§5.9.6)
   assert.strictEqual(C.SF_COMPRESSION, 0x00);
+});
+
+test("LXMF_IMPL_VERSION stays in sync with the package version", () => {
+  const pkg = JSON.parse(
+    readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8"),
+  );
+  assert.strictEqual(C.LXMF_IMPL_NAME, "reticulum-js");
+  assert.strictEqual(C.LXMF_IMPL_VERSION, pkg.version);
 });

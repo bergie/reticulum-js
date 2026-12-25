@@ -20,7 +20,14 @@
  */
 
 import { MsgPack as MicroMsgPack } from "@reticulum/core";
-import { PN_META_NAME, SF_COMPRESSION } from "./constants.js";
+import {
+  LXMF_IMPL_NAME,
+  LXMF_IMPL_VERSION,
+  PN_META_IMPL_NAME,
+  PN_META_NAME,
+  PN_META_VERSION,
+  SF_COMPRESSION,
+} from "./constants.js";
 
 /**
  * Builds the msgpack `app_data` blob for an `lxmf.delivery` announce.
@@ -181,6 +188,8 @@ function decodeStampCost(value) {
  * @property {number} stampCost Required propagation stamp cost.
  * @property {number} stampCostFlexibility Stamp cost flexibility.
  * @property {number} peeringCost Peering cost.
+ * @property {string|null} implementationName Implementing-software name (metadata key 0xfe).
+ * @property {string|null} implementationVersion Implementing-software version (metadata key 0x00).
  * @property {string|null} name Optional operator node name.
  */
 
@@ -195,10 +204,18 @@ function decodeStampCost(value) {
  *     per_transfer_limit(int),  // 3: KB
  *     per_sync_limit(int),      // 4: KB
  *     [cost, flex, peering],    // 5: stamp-cost triplet
- *     metadata ]                // 6: {PN_META_NAME: bin} (integer keys)
+ *     metadata,                 // 6: {PN_META_VERSION, PN_META_IMPL_NAME, PN_META_NAME}
+ *     [cost, flex, peering] ]   // 7: fractional costs (upstream keeps both
+ *                               //    until 1.6.2; ours are integers, so identical)
  *
  * The metadata map uses **integer** keys to match upstream umsgpack, so it is
- * built from a `Map` rather than a plain object.
+ * built from a `Map` rather than a plain object. Keys 0x00 (version) and 0xfe
+ * (implementation name) are msgpack `str` — required by LXMF 1.3.0 receivers
+ * (`validate_propagation_node_announce_data`) and by Columba's eligibility
+ * check; the operator node name (0x01) stays `bin` like upstream.
+ *
+ * The metadata always advertises the real implementation identity
+ * ({@link LXMF_IMPL_NAME} / {@link LXMF_IMPL_VERSION}).
  *
  * @param {Object} options
  * @param {number} options.timebase
@@ -221,8 +238,10 @@ export function buildPropagationNodeAppData({
   peeringCost,
   name = null,
 }) {
-  /** @type {Map<number, Uint8Array>} */
+  /** @type {Map<number, string|Uint8Array>} */
   const metadata = new Map();
+  metadata.set(PN_META_IMPL_NAME, LXMF_IMPL_NAME);
+  metadata.set(PN_META_VERSION, LXMF_IMPL_VERSION);
   if (name) {
     metadata.set(PN_META_NAME, new TextEncoder().encode(name));
   }
@@ -234,14 +253,17 @@ export function buildPropagationNodeAppData({
     perSyncLimitKb,
     [stampCost, stampCostFlexibility, peeringCost],
     metadata,
+    [stampCost, stampCostFlexibility, peeringCost],
   ]);
 }
 
 /**
  * Parses an `lxmf.propagation` announce `app_data` blob.
  *
- * Tolerates a missing/trailing metadata map. Returns `null` when the bytes are
- * absent or not the expected 7-element `[bool, int, bool, int, int, [3 ints], map]`.
+ * Tolerates a missing operator-name key, a trailing fractional-cost element
+ * (upstream 1.3.0+), and announces without the implementation-identity keys
+ * (pre-1.3.0 senders). Returns `null` when the bytes are absent or not the
+ * expected `[bool, int, bool, int, int, [3 ints], map, ...]`.
  *
  * @param {Uint8Array|null|undefined} bytes
  * @returns {PropagationNodeAppData|null}
@@ -261,13 +283,23 @@ export function parsePropagationNodeAppData(bytes) {
   const costs = Array.isArray(value[5]) ? value[5] : [];
 
   // msgpack maps decode to a plain object with string-coerced keys, so the
-  // integer key PN_META_NAME (0x01) lands under the string "1".
+  // integer keys PN_META_VERSION (0x00), PN_META_NAME (0x01) and
+  // PN_META_IMPL_NAME (0xfe) land under the strings "0", "1" and "254".
   const metadata = value[6] && typeof value[6] === "object" ? value[6] : {};
   const nameVal = metadata[String(PN_META_NAME)];
   let name = null;
   if (typeof nameVal === "string") name = nameVal;
   else if (nameVal instanceof Uint8Array)
     name = new TextDecoder().decode(nameVal);
+
+  const implNameVal = metadata[String(PN_META_IMPL_NAME)];
+  const implVersionVal = metadata[String(PN_META_VERSION)];
+  const asText = (/** @type {unknown} */ v) =>
+    typeof v === "string"
+      ? v
+      : v instanceof Uint8Array
+        ? new TextDecoder().decode(v)
+        : null;
 
   return {
     timebase: num(value[1]),
@@ -277,6 +309,8 @@ export function parsePropagationNodeAppData(bytes) {
     stampCost: num(costs[0]),
     stampCostFlexibility: num(costs[1]),
     peeringCost: num(costs[2]),
+    implementationName: asText(implNameVal),
+    implementationVersion: asText(implVersionVal),
     name,
   };
 }

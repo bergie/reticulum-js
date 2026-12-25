@@ -283,8 +283,8 @@ export const COMMENT_FOR = 0x00;
 /** Bytes: the full LXMessage.hash this message continues. */
 export const CONTINUATION_OF = 0x00;
 
-// --- Propagation-node metadata keys (§5.9.5) — unstable until LXMF 1.0.0 ---
-/** Propagation protocol version. */
+// --- Propagation-node metadata keys (§5.9.5, LXMF 1.3.0 wire contract) ---
+/** Implementing-software version, msgpack `str` (LXMF 1.3.0: required key). */
 export const PN_META_VERSION = 0x00;
 /** Operator-supplied node name. */
 export const PN_META_NAME = 0x01;
@@ -298,6 +298,14 @@ export const PN_META_AUTH_BAND = 0x04;
 export const PN_META_UTIL_PRESSURE = 0x05;
 /** Operator-defined extensions. */
 export const PN_META_CUSTOM = 0xff;
+/** Implementing-software name, msgpack `str` (LXMF 1.3.0: required key). */
+export const PN_META_IMPL_NAME = 0xfe;
+
+// --- Implementation identity (advertised in propagation-node announce metadata) ---
+/** Name of the software implementation behind this LXMF stack. */
+export const LXMF_IMPL_NAME = "reticulum-js";
+/** Version of the software implementation. Kept in sync with the package version by test. */
+export const LXMF_IMPL_VERSION = "0.11.0";
 
 // --- Functionality signalling keys (§5.9.6) ---
 /** Sender supports compressed message bodies. */
